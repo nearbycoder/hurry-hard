@@ -1,0 +1,168 @@
+namespace sim
+
+// Everything the page can see lives in three C-layout records: Game (rules and
+// moving things), Ice (the water film around the stone) and Course (this
+// winter's fjord). tools/bindings.mjs turns them into typed views.
+//
+// Units are metres and seconds. x runs across the fjord, y along it, z up.
+pub const DT: f64 = 0.008333333333333333
+pub const G: f64 = 9.81
+pub const PI: f64 = 3.141592653589793
+
+// Phases of a throw.
+pub const READY: u64 = 0
+pub const DELIVERY: u64 = 1
+pub const SLIDING: u64 = 2
+pub const SETTLED: u64 = 3
+// Both stones have stopped side by side, and somebody has to measure.
+pub const MEASURE: u64 = 4
+pub const ENDED: u64 = 5
+// A match: the other side's stone is on its way and nobody may touch it.
+pub const WATCH: u64 = 6
+
+// Creeds. The upgrades of one shut out the other two.
+pub const FREE: u64 = 0
+pub const GLIDE: u64 = 1
+pub const CARNAGE: u64 = 2
+pub const VILLAGE: u64 = 3
+
+// Stone.mode
+pub const GONE: u64 = 0
+pub const HELD: u64 = 1
+pub const MOVING: u64 = 2
+pub const RESTING: u64 = 3
+
+// Stones 0 and 1 are the ones being thrown. The rest were left on earlier throws.
+pub const STONES: u64 = 40
+
+@repr(C) @derive(Copy)
+pub struct Stone {
+    mode: u64 = 0
+    kind: u64 = 0
+    x: f64 = 0.0
+    y: f64 = 0.0
+    z: f64 = 0.0
+    vx: f64 = 0.0
+    vy: f64 = 0.0
+    vz: f64 = 0.0
+    spin: f64 = 0.0
+    angle: f64 = 0.0
+    radius: f64 = 0.55
+    mass: f64 = 1.0
+    // Water under the running band, 0 to 1, and the pull it makes sideways.
+    wet: f64 = 0.0
+    pull: f64 = 0.0
+    // Ice under the stone: one of the ICE_ kinds.
+    ice: u64 = 0
+    lock: f64 = 0.0
+    air: f64 = 0.0
+    from: f64 = 0.0
+    // Shine left by earlier sweeping under the band.
+    shine: f64 = 0.0
+}
+
+// Things on the ice. Thing.state is 0 until something happens to it, 1 after,
+// 2 for a lantern that stays lit, 3 with its fuse burning and 9 when cleared.
+pub const BELL: u64 = 1
+pub const LANTERN: u64 = 2
+pub const HUT: u64 = 3
+pub const SEAL: u64 = 4
+pub const MOUND: u64 = 5
+pub const CRACK: u64 = 6
+pub const RAMP: u64 = 7
+pub const BARREL: u64 = 8
+pub const SNOWMAN: u64 = 9
+// Patches of different ice are ellipses: r across, face along.
+pub const PATCH_BLACK: u64 = 10
+pub const PATCH_FROST: u64 = 11
+pub const PATCH_SLUSH: u64 = 12
+pub const PATCH_SINGING: u64 = 13
+pub const HOUSE: u64 = 14
+pub const GATE: u64 = 15
+
+@repr(C) @derive(Copy)
+pub struct Thing {
+    kind: u64 = 0
+    x: f64 = 0.0
+    y: f64 = 0.0
+    r: f64 = 1.0
+    face: f64 = 0.0
+    state: u64 = 0
+    // Seconds since it was last touched, for animation. Counts up.
+    t: f64 = 99.0
+    which: u64 = 0
+}
+
+// What each kind of ice does. Index with (patch kind - 9), 0 is plain ice.
+pub const ICE_PLAIN: u64 = 0
+pub const ICE_BLACK: u64 = 1
+pub const ICE_FROST: u64 = 2
+pub const ICE_SLUSH: u64 = 3
+pub const ICE_SINGING: u64 = 4
+
+pub const THINGS: u64 = 1800
+@repr(C)
+pub struct Course {
+    seed: u64 = 1
+    rule: u64 = 0
+    length: f64 = 11000.0
+    amp: [f64; 4] = [0.0; 4]
+    wave: [f64; 4] = [0.0; 4]
+    phase: [f64; 4] = [0.0; 4]
+    // 1 more skittles, 2 mirror ice, 4 more ramps.
+    mods: u64 = 0
+    count: u64 = 0
+    // Where the longest throw ran, every eight metres from the lane centre, and
+    // how far it got. Nothing is worn until the village learns to leave it be.
+    worn: f64 = 0.0
+    trace: [f32; 1400] = [0.0; 1400]
+    things: [Thing; 1800] = [Thing {}; 1800]
+}
+
+// The film is a window of rows that travels with the stone. Row n covers
+// y in [n/2, n/2 + 0.5) and is stored at n % ROWS. Columns follow the lane.
+pub const ROWS: u64 = 512
+pub const COLS: u64 = 96
+pub const CELLS: u64 = 49152
+pub const ROW: f64 = 0.5
+pub const COL: f64 = 0.3
+@repr(C)
+pub struct Ice {
+    // First and one-past-last rows currently held.
+    low: u64 = 0
+    high: u64 = 0
+    centre: [f64; 512] = [0.0; 512]
+    film: [f32; 49152] = [0.0; 49152]
+    gloss: [f32; 49152] = [0.0; 49152]
+    kind: [u8; 49152] = [0; 49152]
+    // film, gloss, kind and scuff packed for the renderer.
+    texels: [u8; 196608] = [0; 196608]
+}
+
+@repr(C) @derive(Copy)
+pub struct Signal {
+    kind: u64 = 0
+    x: f64 = 0.0
+    y: f64 = 0.0
+    value: f64 = 0.0
+    which: u64 = 0
+}
+
+pub fn lower(a: f64, b: f64) -> f64 { if a < b { a } else { b } }
+pub fn upper(a: f64, b: f64) -> f64 { if a > b { a } else { b } }
+pub fn bound(x: f64, lo: f64, hi: f64) -> f64 { lower(upper(x, lo), hi) }
+pub fn mag(x: f64, y: f64) -> f64 { (x * x + y * y).sqrt() }
+pub fn mix(a: f64, b: f64, u: f64) -> f64 { a + (b - a) * u }
+pub fn ease(x: f64, lo: f64, hi: f64) -> f64 {
+    let u = bound((x - lo) / (hi - lo), 0.0, 1.0)
+    u * u * (3.0 - 2.0 * u)
+}
+/// Exponential approach that behaves the same at any step size.
+pub fn toward(x: f64, goal: f64, rate: f64, dt: f64) -> f64 { goal + (x - goal) * (-rate * dt).exp() }
+
+pub fn random(mut seed: u64) -> f64 {
+    seed = (48271 * seed) % 2147483647
+    seed.to_f64() / 2147483647.0
+}
+pub fn between(mut seed: u64, lo: f64, hi: f64) -> f64 { lo + (hi - lo) * random(mut seed) }
+pub fn side(mut seed: u64) -> f64 { if random(mut seed) < 0.5 { -1.0 } else { 1.0 } }

@@ -1,0 +1,337 @@
+namespace sim
+
+// What the page may ask for. Every answer is worked out here; the page only
+// asks, draws and plays sounds.
+@export("game_size")
+pub fn game_size(which: u32) -> u32 {
+    if which == 0 { return std.mem.size_of<Game>().to_u32() }
+    if which == 1 { return std.mem.size_of<Ice>().to_u32() }
+    if which == 2 { return std.mem.size_of<Course>().to_u32() }
+    std.mem.size_of<Shop>().to_u32()
+}
+
+@export("game_new")
+pub fn game_new(mut g: Game, mut ice: Ice, mut c: Course, seed: u32) {
+    g.version = 1
+    g.seed = seed.to_u64()
+    g.pad = Pad {}
+    g.lift = -1.0
+    freeze(mut c, g.seed, 0, 0)
+    ready(mut g, mut ice, mut c)
+}
+
+@export("game_throw")
+pub fn game_throw(mut g: Game) { throw_stone(mut g) }
+
+@export("game_ready")
+pub fn game_ready(mut g: Game, mut ice: Ice, mut c: Course) -> u32 {
+    if g.phase != SETTLED { return 0 }
+    if g.matched > 0 { after_stone(mut g, mut ice, mut c); return 1 }
+    leave_stone(mut g, c)
+    ready(mut g, mut ice, mut c)
+    1
+}
+
+/// Advance by whole steps, then refresh what the renderer reads. `quiet` skips
+/// that last part for tests that only want the rules.
+@export("game_step")
+pub fn game_step(mut g: Game, mut ice: Ice, mut c: Course, steps: u32, quiet: u32) {
+    let span = steps.to_f64() * DT
+    for _ in 0..steps {
+        tick(mut g, mut ice, mut c, DT)
+        let j = first_from(c, g.stones[0].y - 40.0)
+        while j < c.count && c.things[j].y < g.stones[0].y + 70.0 {
+            if c.things[j].state != 0 || c.things[j].t < 50.0 { c.things[j].t += DT }
+            j += 1
+        }
+    }
+    if g.trial == 0 && g.finale == 0 && g.phase != SLIDING {
+        let more = income(g) * span
+        g.herring += more
+        g.earned += more
+    }
+    if g.phase == SLIDING { refreeze(mut ice, g.stats.refreeze, span) }
+    follow(mut ice, c, g.stones[0].y)
+    if quiet == 0 { pack(mut ice) }
+}
+
+@export("game_call")
+pub fn game_call(mut g: Game) -> u32 { if call(mut g) { 1 } else { 0 } }
+
+@export("game_buy")
+pub fn game_buy(mut g: Game, mut ice: Ice, mut c: Course, id: u32) -> u32 {
+    let before = mods_of(g)
+    if !buy(mut g, id.to_u64()) { return 0 }
+    if mods_of(g) != before { freeze(mut c, g.seed, g.rule, mods_of(g)) }
+    if g.phase == READY { ready(mut g, mut ice, mut c) }
+    1
+}
+
+@export("game_knit")
+pub fn game_knit(mut g: Game, mut ice: Ice, mut c: Course, id: u32) -> u32 {
+    let i = id.to_u64()
+    if i >= KNITS || knit_state(g, i) != 3 { return 0 }
+    g.stitches -= knit(i).cost
+    g.knits[i] = 1
+    g.worn_stitches += knit(i).cost
+    g.stats = figure(g)
+    if g.phase == READY { ready(mut g, mut ice, mut c) }
+    1
+}
+
+@export("game_unravel")
+pub fn game_unravel(mut g: Game, mut ice: Ice, mut c: Course) {
+    if g.phase != READY || g.trial > 0 || g.matched > 0 { return }
+    unravel(mut g)
+    ready(mut g, mut ice, mut c)
+}
+
+@export("game_creed")
+pub fn game_creed(mut g: Game, mut ice: Ice, mut c: Course, creed: u32) -> u32 {
+    let before = mods_of(g)
+    if !choose_creed(mut g, creed.to_u64()) { return 0 }
+    if mods_of(g) != before { freeze(mut c, g.seed, g.rule, mods_of(g)) }
+    ready(mut g, mut ice, mut c)
+    1
+}
+
+@export("game_thaw")
+pub fn game_thaw(mut g: Game, mut ice: Ice, mut c: Course, rule: u32) -> u32 {
+    if !thaw(mut g, mut c, rule.to_u64()) { return 0 }
+    ready(mut g, mut ice, mut c)
+    1
+}
+
+/// Choose a camp (0), stone (1), broom head (2) or formation (3).
+@export("game_pick")
+pub fn game_pick(mut g: Game, mut ice: Ice, mut c: Course, what: u32, id: u32) -> u32 {
+    let i = id.to_u64()
+    if what == 3 {
+        if i > FORM_WALL || !has(g, UP_DRILL_BOOK) { return 0 }
+        g.form = i
+        return 1
+    }
+    if g.phase != READY || g.trial > 0 || g.matched > 0 { return 0 }
+    if what == 0 {
+        if i >= camps_open(g) { return 0 }
+        g.camp = i
+        g.last = 0.0
+    }
+    if what == 1 {
+        if !stone_open(g, i) { return 0 }
+        g.stone = i
+    }
+    if what == 2 {
+        if !head_open(g, i) { return 0 }
+        g.head = i
+    }
+    ready(mut g, mut ice, mut c)
+    1
+}
+
+/// Work out the numbers as they would be with one more of something.
+/// kind: 0 upgrade, 1 knitting, 2 stone, 3 broom head.
+@export("game_preview")
+pub fn game_preview(mut g: Game, kind: u32, id: u32) {
+    let i = id.to_u64()
+    if kind == 0 && i < UPS {
+        let r = deal(i).rival
+        let had: u64 = if r > 0 { g.ranks[r - 1] } else { 0 }
+        if r > 0 { g.ranks[r - 1] = 0 }
+        g.ranks[i] += 1
+        g.next = figure(g)
+        g.ranks[i] -= 1
+        if r > 0 { g.ranks[r - 1] = had }
+    }
+    if kind == 1 && i < KNITS {
+        let was = g.knits[i]
+        let sewn = g.worn_stitches
+        g.knits[i] = 1
+        if was == 0 { g.worn_stitches += knit(i).cost }
+        g.next = figure(g)
+        g.knits[i] = was
+        g.worn_stitches = sewn
+    }
+    if kind == 2 && i < STONE_KINDS {
+        let was = g.stone
+        g.stone = i
+        g.next = figure(g)
+        g.stone = was
+    }
+    if kind == 3 && i < HEAD_KINDS {
+        let was = g.head
+        g.head = i
+        g.next = figure(g)
+        g.head = was
+    }
+}
+
+@export("game_shop")
+pub fn game_shop(mut g: Game, mut s: Shop) {
+    story(mut g)
+    for i in 0..UPS { s.shop[i] = offer(g, i) }
+    for i in 0..KNITS { s.chart[i] = Offer { cost: knit(i).cost.to_f64(), owned: g.knits[i], state: knit_state(g, i) } }
+    for i in 0..STONE_KINDS { s.stones[i] = if stone_open(g, i) { 1 } else { 0 } }
+    for i in 0..HEAD_KINDS { s.heads[i] = if head_open(g, i) { 1 } else { 0 } }
+    for i in 0..8u64 { s.rules[i] = rule_offer(g, i) }
+    s.due = stitches_due(g)
+    s.can_thaw = if can_thaw(g) { 1 } else { 0 }
+    s.can_creed = if g.winter > 0 { 1 } else { 0 }
+    s.can_finish = if finale_open(g) { 1 } else { 0 }
+    s.can_match = if match_open(g) { 1 } else { 0 }
+    s.edge = edge_of(g)
+    for i in 0..3u64 {
+        s.asks[i] = asked(g, i)
+        s.ask_goal[i] = if g.favour == asked(g, i) + 1 { g.favour_goal } else { wanted(g, asked(g, i)) }
+    }
+    s.asking = if asking(g) { 1 } else { 0 }
+    s.thanked = favours_done(g)
+    s.goodwill = goodwill(g)
+    for i in 0..WORKS { s.works[i] = if !work_open(g, i) { 0 } else if g.works[i] > 0 { 3 } else if goodwill(g) >= work_cost(i) { 2 } else { 1 } }
+    s.match_far = if g.answers < MATCHES { match_of(g.answers + 1).far } else { 0.0 }
+    for i in 0..TRIALS { s.trials[i] = if trial_open(g, i) { 1 } else { 0 } }
+    s.rosettes = rosettes(g)
+    s.road = if road_open(g) { 1 } else { 0 }
+    s.lamps = lamps_lit(g)
+    s.lamp_camp = lamp_camp(g)
+    s.rosettes_due = rosettes_for(g.answers)
+    s.camps = camps_open(g)
+    s.income = income(g)
+    s.people = heads_on_ice(g)
+    s.launch = launch_speed(g)
+    for t in 0..8u64 {
+        let next: f64 = 0.0
+        for i in 0..UPS {
+            let d = deal(i)
+            if d.tab == t && d.reach > g.far && g.winter >= d.winter && (next == 0.0 || d.reach < next) { next = d.reach }
+        }
+        s.next_reach[t] = next
+    }
+}
+
+/// Facts about a thing for sale that never change: tab, creed, needs.
+@export("game_deal")
+pub fn game_deal(kind: u32, id: u32, mut out: [f64]) {
+    if out.len() < 8 { return }
+    if kind == 0 {
+        let d = deal(id.to_u64())
+        out[0] = d.tab.to_f64()
+        out[1] = d.creed.to_f64()
+        out[2] = d.reach
+        out[3] = d.winter.to_f64()
+        out[4] = d.after.to_f64()
+        out[5] = d.most.to_f64()
+        out[6] = d.rival.to_f64()
+    } else if kind == 1 {
+        let k = knit(id.to_u64())
+        out[0] = k.row.to_f64()
+        out[1] = k.col.to_f64()
+        out[2] = k.a.to_f64()
+        out[3] = k.b.to_f64()
+        out[4] = k.c.to_f64()
+        out[5] = k.cost.to_f64()
+    } else {
+        let t = trial_of(id.to_u64())
+        out[0] = t.kind.to_f64()
+        out[1] = t.bronze
+        out[2] = t.silver
+        out[3] = t.gold
+        out[4] = t.start
+        out[5] = t.stone.to_f64()
+    }
+}
+
+/// Pay for time away, up to eight hours, or a day with Long Nights.
+@export("game_away")
+pub fn game_away(mut g: Game, seconds: f64) -> f64 {
+    if !(seconds > 0.0) { return 0.0 }
+    let most = if knows(g, KNIT_LONG_NIGHTS) { 86400.0 } else { 28800.0 }
+    let pay = income(g) * lower(seconds, most) * 0.5
+    // Never worth more than a good run of throws.
+    let cap = g.best_purse * (if knows(g, KNIT_NIGHT_SHIFT) { 40.0 } else { 20.0 })
+    let got = lower(pay, cap)
+    g.herring += got
+    g.earned += got
+    got
+}
+
+/// Start a trial, or leave it with id 99.
+@export("game_trial")
+pub fn game_trial(mut g: Game, mut ice: Ice, mut c: Course, id: u32, seed: u32) -> u32 {
+    if g.phase == DELIVERY || g.phase == SLIDING || g.matched > 0 { return 0 }
+    let i = id.to_u64()
+    g.finale = 0
+    g.old_state = OLD_AWAY
+    if i >= TRIALS {
+        unstash(mut g, mut c)
+        g.trial = 0
+        ready(mut g, mut ice, mut c)
+        return 1
+    }
+    if !trial_open(g, i) { return 0 }
+    let t = trial_of(i)
+    if g.phase == SETTLED && g.trial == 0 { leave_stone(mut g, c) }
+    if g.trial == 0 { stash(mut g, c) }
+    g.trial = i + 1
+    freeze(mut c, if i == TRIAL_TODAY { 1 + seed.to_u64() } else { t.seed }, t.rule, 0)
+    set_out(i, mut c)
+    ready(mut g, mut ice, mut c)
+    g.stones[0].kind = if own_build(i) { g.stone } else { t.stone }
+    g.trial_best = g.hits.to_f64()
+    1
+}
+
+/// Sample the lane for the renderer: x, slope, half width and height per step.
+@export("game_lane")
+pub fn game_lane(c: Course, start: f64, step: f64, mut out: [f32]) {
+    let n = out.len() / 4
+    for i in 0..n {
+        let l = lane(c, start + i.to_f64() * step)
+        out[i * 4] = l.x.to_f32()
+        out[i * 4 + 1] = l.dx.to_f32()
+        out[i * 4 + 2] = l.w.to_f32()
+        out[i * 4 + 3] = l.h.to_f32()
+    }
+}
+
+/// Where a stone would run with nobody sweeping: the aiming line.
+@export("game_aim")
+pub fn game_aim(mut g: Game, c: Course, mut out: [f32]) -> u32 {
+    let n = out.len() / 2
+    let l0 = lane(c, g.start)
+    let heading = g.pad.aim * 0.3 + l0.dx.atan()
+    let v = launch_speed(g)
+    let s = Stone { mode: MOVING, x: g.stones[0].x, y: g.stones[0].y, vx: v * heading.sin(), vy: v * heading.cos(), spin: g.pad.turn * 1.6 }
+    let k: u64 = 0
+    let next = g.start
+    while k < n && s.y - g.start < g.stats.preview {
+        if s.y >= next {
+            out[k * 2] = s.x.to_f32()
+            out[k * 2 + 1] = s.y.to_f32()
+            k += 1
+            next += g.stats.preview / n.to_f64()
+        }
+        let l = lane(c, s.y)
+        let v1 = slide(mut s, g.stats, l, 1.0, 0.0, 0.033)
+        if v1 < 0.3 { break }
+        s.x += s.vx * 0.033
+        s.y += s.vy * 0.033
+    }
+    k.to_u32()
+}
+
+@export("game_edge")
+pub fn game_edge(winter: u32) -> f64 { ice_edge(winter.to_u64()) }
+
+/// Take up the challenge from the other side.
+@export("game_match")
+pub fn game_match(mut g: Game, mut ice: Ice, mut c: Course) -> u32 { if begin_match(mut g, mut ice, mut c) { 1 } else { 0 } }
+
+/// Where the stone would stop if the broom were lifted now: x, y.
+@export("game_rest")
+pub fn game_rest(g: Game, c: Course, mut out: [f64]) {
+    if out.len() < 2 { return }
+    let r = rest_of(g, c, g.stones[0])
+    out[0] = r.x
+    out[1] = r.y
+}

@@ -1,0 +1,125 @@
+namespace sim
+
+// What the village builds with the goodwill you bring home. Five places along
+// the throw, two ideas for each, and they argue about it. Whatever is built is
+// dragged along to whichever hack is in use.
+/// The Slip | A boatbuilder's ramp. Up, over, and faster on the far side.
+pub const WORK_SLIP: u64 = 0
+/// The Bell Arch | Five bells ring as you go under. Five links in the chain.
+pub const WORK_ARCH: u64 = 1
+/// The Ropewalk | Forty people and a rope. They pull until it slips through.
+pub const WORK_ROPE: u64 = 2
+/// The Smokehouse | The stone comes out warm: half the friction for 14 seconds.
+pub const WORK_SMOKE: u64 = 3
+/// The Weir | Water let out over the ice: 450 metres of mirror, no curl at all.
+pub const WORK_WEIR: u64 = 4
+/// The Snow Fort | The children let fly at everything for 160 metres ahead.
+pub const WORK_FORT: u64 = 5
+/// The Windmill | A good steady gust at your back for 9 seconds.
+pub const WORK_MILL: u64 = 6
+/// The Goat Fold | Goats get on. Nothing stands in the way of a stone with goats on.
+pub const WORK_FOLD: u64 = 7
+/// The Long Table | Supper is out. The whole crew sweeps double for 12 seconds.
+pub const WORK_TABLE: u64 = 8
+/// The Lighthouse | Every lantern for 700 metres is lit, and pays as you pass.
+pub const WORK_LIGHT: u64 = 9
+pub const WORKS: u64 = 5
+
+pub fn work_cost(i: u64) -> u64 {
+    let c: [u64; 5] = [2, 2, 3, 3, 4]
+    c[i]
+}
+pub fn work_open(g: Game, i: u64) -> bool {
+    let w: [u64; 5] = [1, 2, 3, 5, 6]
+    g.winter >= w[i]
+}
+pub fn work_at(g: Game, i: u64) -> f64 {
+    let far: [f64; 5] = [150.0, 350.0, 600.0, 880.0, 1200.0]
+    let y = g.start + far[i]
+    while near_gate(y) { y += 20.0 }
+    y
+}
+pub fn goodwill(g: Game) -> u64 { if g.favours > g.favour_spent { g.favours - g.favour_spent } else { 0 } }
+
+/// Build at place i (0 to 4), idea 1 or 2. Changing your mind is free.
+@export("game_build")
+pub fn game_build(mut g: Game, place: u32, idea: u32) -> u32 {
+    let i = place.to_u64()
+    let k = idea.to_u64()
+    if i >= WORKS || k < 1 || k > 2 || !work_open(g, i) || g.works[i] == k { return 0 }
+    if g.phase == SLIDING || g.phase == DELIVERY || g.trial > 0 || g.matched > 0 { return 0 }
+    if g.works[i] == 0 {
+        if goodwill(g) < work_cost(i) { return 0 }
+        g.favour_spent += work_cost(i)
+    }
+    g.works[i] = k
+    1
+}
+
+pub fn working(g: Game) -> bool { g.trial == 0 && g.finale == 0 && g.matched == 0 }
+
+/// Something that sets a stone up properly lasts: it forgets part of the way it
+/// has come, so it runs on as fresh as it was back there.
+pub fn renew(mut g: Game, share: f64) {
+    let own = g.stats.speed * g.stats.clean
+    let back = lower(share * (12.0 + own * own * 1.1), (g.stones[0].y - g.start) * 0.8)
+    g.renewed = lower(g.renewed + back, 1500.0)
+}
+
+/// The stone goes through whatever has been built.
+pub fn pass_works(mut g: Game, mut c: Course, before: f64) {
+    if !working(g) || posting(g) { return }
+    for i in 0..WORKS {
+        if g.works[i] == 0 { continue }
+        let y = work_at(g, i)
+        if before >= y || g.stones[0].y < y { continue }
+        do_work(mut g, mut c, i * 2 + g.works[i] - 1)
+    }
+}
+
+pub fn do_work(mut g: Game, mut c: Course, w: u64) {
+    let s = g.stones[0]
+    if w == WORK_SLIP {
+        s.vz = 3.4 + lower(s.vy, 40.0) * 0.11
+        s.vy += lift_of(g, s, 0.26)
+        g.stones[0] = s
+        renew(mut g, 0.14)
+        score(mut g, RAMP, s.x, s.y, 12.0)
+    }
+    if w == WORK_ARCH { for i in 0..5u64 { touch_air(mut g, s.x - 4.0 + 2.0 * i.to_f64(), s.y) } }
+    if w == WORK_ROPE { s.vy += lift_of(g, s, 0.38); g.stones[0] = s; renew(mut g, 0.16) }
+    if w == WORK_SMOKE { g.smoked = 14.0; renew(mut g, 0.14) }
+    if w == WORK_WEIR { g.weir = s.y + 450.0; renew(mut g, 0.14) }
+    if w == WORK_FORT {
+        let j = first_from(c, s.y)
+        while j < c.count && c.things[j].y < s.y + 160.0 {
+            let t = c.things[j]
+            if t.state == 0 && (t.kind == BELL || t.kind == LANTERN || t.kind == BARREL || t.kind == SNOWMAN) {
+                t.state = 3
+                t.t = -0.25 - (t.y - s.y) * 0.02
+                c.things[j] = t
+            }
+            j += 1
+        }
+    }
+    if w == WORK_MILL { g.gust = 9.0; renew(mut g, 0.12) }
+    if w == WORK_FOLD { g.stats.wreck = 1.0; g.stats.toll = 0.0; g.stones[0].mass = 3.0 }
+    if w == WORK_TABLE { g.calling = upper(g.calling, 12.0); renew(mut g, 0.10) }
+    if w == WORK_LIGHT {
+        g.lighthouse = 1
+        let j = first_from(c, s.y)
+        while j < c.count && c.things[j].y < s.y + 700.0 {
+            if c.things[j].kind == LANTERN && c.things[j].state == 0 { c.things[j].state = 2; c.things[j].t = 99.0 }
+            j += 1
+        }
+    }
+    emit(mut g, EV_WORK, g.stones[0].x, g.stones[0].y, 0.0, w)
+}
+
+/// A bell overhead.
+pub fn touch_air(mut g: Game, x: f64, y: f64) {
+    let s = g.stones[0]
+    s.vy += lift_of(g, s, g.stats.ring)
+    g.stones[0] = s
+    score(mut g, BELL, x, y, worth(g, BELL))
+}

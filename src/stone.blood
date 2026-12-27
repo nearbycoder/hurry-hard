@@ -1,0 +1,133 @@
+namespace sim
+
+// Curling stone dynamics. Friction on ice falls as speed rises, so a stone
+// loses pace gently at first and then quickly, and it curls most as it dies.
+// Water under the band cuts friction and curl, and a wetter side pulls it over.
+
+pub const RADIUS: f64 = 0.55
+
+@derive(Copy)
+pub struct Footing {
+    grip: f64
+    curl: f64
+    drink: f64
+}
+
+/// Friction, curl and how well sweeping works on each kind of ice.
+pub fn footing(kind: u64) -> Footing {
+    if kind == ICE_BLACK { return Footing { grip: 0.42, curl: 0.35, drink: 0.35 } }
+    if kind == ICE_FROST { return Footing { grip: 1.65, curl: 1.5, drink: 1.5 } }
+    if kind == ICE_SLUSH { return Footing { grip: 3.4, curl: 0.5, drink: 0.45 } }
+    if kind == ICE_SINGING { return Footing { grip: 0.7, curl: 1.0, drink: 1.0 } }
+    Footing { grip: 1.0, curl: 1.0, drink: 1.0 }
+}
+
+/// Read the film under and just ahead of the running band.
+pub fn feel(mut s: Stone, ice: Ice, st: Stats) {
+    let l: f64 = 0.0
+    let r: f64 = 0.0
+    let m: f64 = 0.0
+    let look = 0.45 + 0.012 * s.vy
+    for i in 0..3u64 {
+        let y = s.y + 0.15 + i.to_f64() * look
+        l += film_at(ice, s.x - 0.52, y)
+        r += film_at(ice, s.x + 0.52, y)
+        m += film_at(ice, s.x, y)
+    }
+    s.shine = gloss_at(ice, s.x, s.y + 0.4)
+    s.wet = bound((l + r + 2.0 * m) / 12.0 + st.warm, 0.0, 1.0)
+    // Glass Road: ice that was swept once is still half as good as wet.
+    if st.glass > 0.0 { s.wet = upper(s.wet, s.shine * st.glass) }
+    s.pull = (r - l) / 3.0
+    s.ice = kind_at(ice, s.x, s.y)
+}
+
+/// One step on the ice. `ease_off` scales the friction for everything that
+/// depends on how the throw is going. Returns the speed.
+pub fn slide(mut s: Stone, st: Stats, l: Lane, ease_off: f64, boil: f64, dt: f64) -> f64 {
+    let foot = footing(s.ice)
+    let v = upper(0.001, mag(s.vx, s.vy))
+    let ux = s.vx / v
+    let uy = s.vy / v
+    let wet = bound(s.wet * foot.drink, 0.0, 1.0)
+    let grip = if foot.grip > 1.0 { mix(1.0, foot.grip, st.rough) } else { foot.grip }
+    let carry = lower(0.86, st.carry + 0.10 * boil)
+    let rub = st.friction * grip * ease_off * (1.0 - carry * wet) / upper(v, 0.55).sqrt()
+    let drag = st.drag * v * v
+    let slope = -G * l.dh
+    // Downhill pull along the lane, then friction against the motion.
+    s.vy += slope * dt
+    let loss = (rub + drag) * dt
+    if loss >= v && slope.abs() < rub {
+        s.vx = 0.0
+        s.vy = 0.0
+        return 0.0
+    }
+    s.vx -= ux * loss
+    s.vy -= uy * loss
+    // Curl: the turning stone walks sideways, more as it slows, less on water.
+    let bite = st.curl * foot.curl * (1.0 - 0.8 * wet) * (1.0 - boil) * s.spin * (0.35 + 3.2 / (v + 2.5))
+    // Steering: the wetter side runs easier. The wet line also damps a stone
+    // that is crossing it, which is what lets it settle into a swept path.
+    let rail = l.dx * s.vy
+    let turn = st.steer * s.pull * (3.0 + lower(v, 34.0) * 0.86)
+    let hold = -(s.vx - rail) * (st.settle * wet + st.guide)
+    let side = (bite + turn + hold) * dt
+    s.vx += side * uy
+    s.vy -= side * ux * 0.2
+    if s.vy < -0.4 { s.vy = -0.4 }
+    s.angle += s.spin * dt * (0.5 + 0.03 * v)
+    s.spin *= (-0.012 * dt).exp()
+    mag(s.vx, s.vy)
+}
+
+/// Contact with a fixed round obstacle. Returns the closing speed, 0 for a miss.
+pub fn bump(mut s: Stone, x: f64, y: f64, r: f64, bounce: f64) -> f64 {
+    let dx = s.x - x
+    let dy = s.y - y
+    let gap = r + s.radius
+    let q = dx * dx + dy * dy
+    if q >= gap * gap { return 0.0 }
+    let d = upper(0.0001, q.sqrt())
+    let nx = dx / d
+    let ny = dy / d
+    s.x = x + nx * (gap + 0.01)
+    s.y = y + ny * (gap + 0.01)
+    let closing = -(s.vx * nx + s.vy * ny)
+    if closing <= 0.0 { return 0.0 }
+    let j = closing * (1.0 + bounce)
+    s.vx += nx * j
+    s.vy += ny * j
+    // Granite against timber scrubs a little spin into the bounce.
+    let across = -ny * s.vx + nx * s.vy
+    s.spin = bound(s.spin + across * 0.05, -4.0, 4.0)
+    closing
+}
+
+/// Stone on stone. Nearly all of the energy carries over, as it does in life.
+pub fn knock(mut a: Stone, mut b: Stone, lively: f64) -> f64 {
+    let dx = b.x - a.x
+    let dy = b.y - a.y
+    let gap = a.radius + b.radius
+    let q = dx * dx + dy * dy
+    if q >= gap * gap || (a.z - b.z).abs() > 0.8 { return 0.0 }
+    let d = upper(0.0001, q.sqrt())
+    let nx = dx / d
+    let ny = dy / d
+    let push = (gap - d) * 0.5 + 0.005
+    a.x -= nx * push
+    a.y -= ny * push
+    b.x += nx * push
+    b.y += ny * push
+    let closing = (a.vx - b.vx) * nx + (a.vy - b.vy) * ny
+    if closing <= 0.0 { return 0.0 }
+    let j = (1.0 + lively) * closing / (1.0 / a.mass + 1.0 / b.mass)
+    a.vx -= nx * j / a.mass
+    a.vy -= ny * j / a.mass
+    b.vx += nx * j / b.mass
+    b.vy += ny * j / b.mass
+    let twist = (-ny * (a.vx - b.vx) + nx * (a.vy - b.vy)) * 0.06
+    a.spin = bound(a.spin + twist, -4.0, 4.0)
+    b.spin = bound(b.spin - twist, -4.0, 4.0)
+    closing
+}

@@ -1,0 +1,23 @@
+{
+  "name": "hurry-hard",
+  "version": "1.0.0",
+  "description": "One stone. One broom. Eleven kilometres of ice. A browser curling adventure written in Blood.",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "scripts": {
+    "build": "bash tools/build.sh",
+    "models": "node tools/sculpt/build.mjs",
+    "serve": "node tools/serve.mjs",
+    "check": "bash tools/build.sh check"
+  },
+  "devDependencies": {
+    "axe-core": "4.14.1",
+    "playwright": "1.66.1"
+  },
+  "homepage": "https://nearbycoder.github.io/hurry-hard/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/nearbycoder/hurry-hard.git"
+  }
+}

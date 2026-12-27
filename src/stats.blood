@@ -1,0 +1,232 @@
+namespace sim
+
+// Every upgrade ends up here: a throw reads nothing but these numbers. The shop
+// works them out twice, with and without a purchase, to show what it changes.
+@repr(C) @derive(Copy)
+pub struct Stats {
+    // Leaving the hack.
+    speed: f64 = 13.0
+    clean: f64 = 1.08
+    mark: f64 = 0.035
+    preview: f64 = 40.0
+    handle: f64 = 0.0
+    pushes: f64 = 0.0
+    push: f64 = 0.0
+    stones: f64 = 1.0
+    // Running.
+    friction: f64 = 3.3
+    drag: f64 = 0.00016
+    curl: f64 = 0.40
+    carry: f64 = 0.64
+    steer: f64 = 1.25
+    settle: f64 = 1.5
+    guide: f64 = 0.12
+    rough: f64 = 1.0
+    warm: f64 = 0.0
+    spring: f64 = 0.0
+    mass: f64 = 1.0
+    sail: f64 = 0.0
+    wind: f64 = 0.0
+    // Broom.
+    melt: f64 = 5.5
+    half: f64 = 0.52
+    reach: f64 = 2.5
+    ahead: f64 = 1.0
+    puff: f64 = 9.0
+    rest: f64 = 0.2
+    refreeze: f64 = 0.11
+    groove: f64 = 0.0
+    keep_time: f64 = 0.0
+    scrape: f64 = 0.0
+    boil: f64 = 0.0
+    glass: f64 = 0.0
+    feather: f64 = 0.0
+    flail: f64 = 0.0
+    // Pay.
+    purse: f64 = 1.2
+    window: f64 = 3.2
+    chain: f64 = 0.12
+    bells: f64 = 1.0
+    seals: f64 = 1.0
+    old: f64 = 1.0
+    air: f64 = 0.0
+    house: f64 = 0.0
+    relight: f64 = 0.0
+    great: f64 = 0.0
+    // Contacts.
+    bank: f64 = 0.55
+    lively: f64 = 0.94
+    shove: f64 = 4.5
+    ring: f64 = 0.0
+    surge: f64 = 0.0
+    momentum: f64 = 0.0
+    toll: f64 = 1.0
+    wreck: f64 = 0.0
+    burst: f64 = 0.0
+    chips: f64 = 0.0
+    slide: f64 = 0.0
+    // The village.
+    crew: f64 = 1.0
+    crowd: f64 = 1.0
+    call: f64 = 4.0
+    ready: f64 = 0.045
+    shout: f64 = 0.0
+    errands: f64 = 0.0
+    relay: f64 = 0.0
+    song: f64 = 0.0
+    soup: f64 = 0.0
+    wall: f64 = 0.0
+    // The long game.
+    worn: f64 = 0.0
+    quiet: f64 = 0.0
+    sense: f64 = 0.0
+    swan: f64 = 0.0
+    silence: f64 = 0.0
+    idle: f64 = 0.012
+}
+
+pub fn has(g: Game, id: u64) -> bool { g.ranks[id] > 0 }
+pub fn knows(g: Game, id: u64) -> bool { g.knits[id] > 0 }
+/// base to the power n, for ranks that multiply.
+pub fn times(base: f64, n: u64) -> f64 {
+    let r: f64 = 1.0
+    for _ in 0..n { r *= base }
+    r
+}
+
+pub fn figure_shop(g: Game, mut s: Stats) {
+    s.speed *= times(1.06, g.ranks[UP_LONG_SLIDE])
+    if has(g, UP_MITTENS) { s.mark = 0.07; s.clean = 1.15 }
+    if has(g, UP_GOOD_EYE) { s.preview = 130.0 }
+    if has(g, UP_HANDLE) { s.handle = 0.12 }
+    if has(g, UP_RUN_UP) { s.speed *= 1.2 }
+    if has(g, UP_SECOND_PUSH) { s.pushes = 1.0; s.push = 0.42 }
+    if has(g, UP_SHOULDER) { s.pushes = 2.0; s.push = 0.7 }
+    if has(g, UP_GOAT_SLEDGE) { s.speed *= 1.25 }
+    if has(g, UP_DOUBLE) { s.stones = 2.0 }
+    s.friction *= times(0.96, g.ranks[UP_POLISH])
+    if has(g, UP_RING_ON) { s.ring = 0.03 }
+    if has(g, UP_RUNNERS) { s.rough = 0.3 }
+    if has(g, UP_SPRINGS) { s.spring = 1.0 }
+    if has(g, UP_WARM_HEART) { s.warm = 0.35 }
+    if has(g, UP_SECOND_WIND) { s.surge = 0.12 }
+    if has(g, UP_HARD_EDGE) { s.toll = 0.0 }
+    if has(g, UP_ECHO) { s.lively = 1.45 }
+    s.melt *= times(1.12, g.ranks[UP_BRISTLES])
+    if has(g, UP_LONG_HANDLE) { s.reach = 3.5; s.ahead = 2.2 }
+    if has(g, UP_MORE_STRAW) { s.half *= 1.5; s.melt *= 1.15 }
+    if has(g, UP_PORRIDGE) { s.puff *= 2.0 }
+    if has(g, UP_GROOVE) { s.groove = 0.75 }
+    if has(g, UP_SALT) { s.refreeze *= 0.33; s.carry += 0.025 }
+    if has(g, UP_FIRM_WRIST) { s.steer *= 1.3; s.settle *= 1.7; s.bank = 0.8 }
+    if has(g, UP_SCRAPER) { s.scrape = 1.0 }
+    if has(g, UP_KETTLE_WATER) { s.boil = 1.0 }
+    s.crew *= times(1.16, g.ranks[UP_PRACTICE])
+    if has(g, UP_WHISTLE) { s.ready *= 2.0 }
+    if has(g, UP_FLASKS) { s.call *= 2.0 }
+    s.purse *= times(1.25, g.ranks[UP_MARKET])
+    if has(g, UP_POSTMISTRESS) { s.purse *= 1.25 }
+    if has(g, UP_LOUD_BELLS) { s.bells = 2.5 }
+    if has(g, UP_TALLY) { s.chain = 0.20 }
+    if has(g, UP_LONG_BREATHS) { s.window *= 1.5 }
+    if has(g, UP_PAINTED_HOUSE) { s.house = 1.0 }
+    if has(g, UP_LEAVE_IT) { s.old = 3.0 }
+    if has(g, UP_WORN_LINE) { s.worn = 0.33 }
+    if has(g, UP_LAMPLIGHTER) { s.relight = 0.5 }
+    if has(g, UP_SEAL_FISH) { s.seals = 4.0; s.shove *= 2.0 }
+    if has(g, UP_RAMPS) { s.air = 1.0 }
+    if has(g, UP_BEDSHEET) { s.sail = 0.9 }
+    if has(g, UP_GREAT_BELLS) { s.great = 0.1 }
+    if has(g, UP_BROAD_BACK) { s.drag *= 0.5 }
+    if has(g, UP_OLAF) { s.keep_time = 1.0; s.ready *= 1.5 }
+}
+
+pub fn figure_creed(g: Game, mut s: Stats) {
+    if g.creed == GLIDE {
+        if has(g, UP_QUIET_ICE) { s.quiet = 0.12 }
+        if has(g, UP_FEATHER) { s.feather = 1.0 }
+        if has(g, UP_GLASS_ROAD) { s.glass = 0.55; s.carry += 0.05 }
+        if has(g, UP_LINE_SENSE) { s.sense = 0.35 }
+        if has(g, UP_BOTTOMLESS) { s.puff = 1000000.0 }
+        if has(g, UP_SWAN) { s.swan = 1.0 }
+        if has(g, UP_SILENCE) { s.silence = 1.0 }
+    }
+    if g.creed == CARNAGE {
+        if has(g, UP_MOMENTUM) { s.momentum = 0.014 }
+        if has(g, UP_POWDER) { s.burst = 6.5 }
+        if has(g, UP_WRECKER) { s.wreck = 1.0 }
+        if has(g, UP_PINBALL) { s.bank = 1.12 }
+        if has(g, UP_CHIPS) { s.chips = 8.0 }
+        if has(g, UP_BOUNTY) { s.chain *= 2.0 }
+        if has(g, UP_AVALANCHE) { s.slide = 12.0 }
+    }
+    if g.creed == VILLAGE {
+        if has(g, UP_WORK_SONG) { s.song = 1.0 }
+        if has(g, UP_ERRANDS) { s.errands = 7.0 }
+        if has(g, UP_RELAY) { s.relay = 1.0 }
+        if has(g, UP_BIG_SHOUT) { s.shout = 0.14 }
+        if has(g, UP_SOUP) { s.soup = 1.0 }
+        if has(g, UP_HUMAN_WALL) { s.wall = 1.0 }
+    }
+}
+
+pub fn figure_gear(g: Game, mut s: Stats) {
+    if g.stone == STONE_KETTLE { s.warm += 0.38; s.friction *= 0.92; s.curl *= 0.25; s.speed *= 0.94; s.mass = 1.3 }
+    if g.stone == STONE_CHEESE { s.friction *= 1.08; s.seals *= 2.0; s.mass = 0.7 }
+    if g.stone == STONE_SKIPPER { s.spring = 1.0 }
+    if g.stone == STONE_SAIL { s.sail += 0.9 }
+    if g.stone == STONE_AILSA { s.friction *= 0.82; s.quiet += 0.03 }
+    if g.stone == STONE_ANVIL { s.mass = 3.0; s.toll = 0.0; s.lively *= 1.15 }
+    if g.head == HEAD_HOG { s.half *= 0.55; s.melt *= 2.0; s.steer *= 1.15 }
+    if g.head == HEAD_BARN { s.half *= 2.1; s.melt *= 1.1; s.steer *= 0.8 }
+    if g.head == HEAD_HEATHER { s.refreeze *= 0.6; s.steer *= 1.45 }
+    if g.head == HEAD_SILK { s.carry += 0.12; s.half *= 0.8 }
+    if g.head == HEAD_FLAIL { s.flail = 1.0; s.half *= 1.15 }
+}
+
+pub fn crew_size(g: Game) -> u64 {
+    let n: u64 = 1
+    for i in 0..FOLK_KINDS { if g.crew[i].here == 1 { n += 1 } }
+    n
+}
+
+/// Everybody on the ice, Una included.
+pub fn heads_on_ice(g: Game) -> f64 {
+    let n = crew_size(g) + 6 * g.ranks[UP_SUNDAY_BEST]
+    if g.creed == VILLAGE && has(g, UP_SUNDAY_SCHOOL) { n += 20 }
+    if knows(g, KNIT_BOTH_VILLAGES) { n += 40 }
+    n.to_f64()
+}
+
+pub fn figure(g: Game) -> Stats {
+    let s = Stats {}
+    figure_shop(g, mut s)
+    // The gansey. Every stitch in it keeps somebody warm, and warm people pay up.
+    s.purse *= 1.0 + 0.12 * g.worn_stitches.to_f64()
+    if knows(g, KNIT_CAST_ON) { s.purse *= 1.25 }
+    if knows(g, KNIT_STRONG_ARMS) { s.speed *= 1.12 }
+    if knows(g, KNIT_INVITATION) { s.crew *= 1.4 }
+    if knows(g, KNIT_THICK_SOCKS) { s.puff *= 1.33; s.rest *= 2.0 }
+    if knows(g, KNIT_FINE_GRANITE) { s.friction *= 0.9 }
+    if knows(g, KNIT_DEEP_WINTER) { s.melt *= 1.33 }
+    if knows(g, KNIT_FOLLOWING_WIND) { s.wind = 1.0 }
+    if knows(g, KNIT_CAST_OFF) { s.purse *= 2.0 }
+    if knows(g, KNIT_NIGHT_SHIFT) { s.idle *= 2.0 }
+    figure_creed(g, mut s)
+    figure_gear(g, mut s)
+    figure_thanks(g, mut s)
+    // This winter's rule.
+    if g.rule == RULE_BELLS { s.window *= 1.5 }
+    if g.rule == RULE_SEALS { s.shove *= 2.0 }
+    if g.rule == RULE_CROOKED { s.bank = upper(s.bank, 1.06) }
+    if g.rule == RULE_BLACK { s.curl *= 0.4 }
+    if g.rule == RULE_BROKEN { s.air = s.air * 2.0 + 1.0 }
+    if g.rule == RULE_MEMORY { s.old *= 2.0; s.lively = upper(s.lively, 1.2) }
+    s.crowd = heads_on_ice(g)
+    if has(g, UP_DRILL_BOOK) {
+        if g.form == FORM_LINE { s.steer *= 1.35; s.window *= 1.25 }
+        if g.form == FORM_WALL { s.guide += 0.35; s.bank = upper(s.bank, 1.0) }
+    }
+    if g.creed == VILLAGE && has(g, UP_MANY_HANDS) { s.purse *= 1.0 + 0.01 * s.crowd }
+    s
+}

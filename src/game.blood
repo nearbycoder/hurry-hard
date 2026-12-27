@@ -1,0 +1,1204 @@
+namespace sim
+
+// One throw from the hack to the last inch, and the record of everything else.
+
+// What the player is doing. The page writes this record before each step.
+@repr(C) @derive(Copy)
+pub struct Pad {
+    // Broom target relative to the stone: across, and ahead of it.
+    x: f64 = 0.0
+    y: f64 = 2.2
+    // 1 while the broom should be on the ice.
+    down: u64 = 0
+    // 1 to have the strokes made for you around the target, 2 to have her
+    // breath looked after as well.
+    rhythm: u64 = 0
+    // Aim (-1 to 1), weight (0 to 1) and turn (-1, 0, 1) while in the hack.
+    aim: f64 = 0.0
+    weight: f64 = 0.8
+    turn: f64 = 0.0
+    // 1 lets the village sweep for you, 2 also lets it throw.
+    auto: u64 = 0
+    skill: f64 = 0.7
+}
+
+@repr(C) @derive(Copy)
+pub struct Broom {
+    // Position relative to the stone, and how fast it is scrubbing.
+    x: f64 = -0.6
+    y: f64 = 2.2
+    vx: f64 = 0.0
+    vy: f64 = 0.0
+    stroke: f64 = 0.0
+    down: f64 = 0.0
+    puff: f64 = 1.0
+    groove: f64 = 0.0
+    beat: f64 = 0.0
+    easy: u64 = 0
+}
+
+@repr(C)
+pub struct Game {
+    version: u64 = 1
+    seed: u64 = 1926
+    clock: f64 = 0.0
+    // The purse and the records.
+    herring: f64 = 0.0
+    earned: f64 = 0.0
+    winter_earned: f64 = 0.0
+    best: f64 = 0.0
+    far: f64 = 0.0
+    winter_far: f64 = 0.0
+    last: f64 = 0.0
+    last_purse: f64 = 0.0
+    best_purse: f64 = 0.0
+    best_chain: u64 = 0
+    throws: u64 = 0
+    winter_throws: u64 = 0
+    hits: u64 = 0
+    rate: f64 = 0.0
+    // Where things stand.
+    winter: u64 = 0
+    rise: u64 = 0
+    rule: u64 = 0
+    creed: u64 = 0
+    stitches: u64 = 0
+    spent: f64 = 0.0
+    worn_stitches: u64 = 0
+    camp: u64 = 0
+    gates: u64 = 0
+    stone: u64 = 0
+    head: u64 = 0
+    form: u64 = 0
+    ranks: [u64; 96] = [0; 96]
+    knits: [u64; 32] = [0; 32]
+    told: [u64; 64] = [0; 64]
+    medals: [u64; 16] = [0; 16]
+    ended: u64 = 0
+    // This throw.
+    phase: u64 = 0
+    since: f64 = 0.0
+    start: f64 = 0.0
+    launch: f64 = 0.0
+    clean: u64 = 0
+    purse: f64 = 0.0
+    chain: u64 = 0
+    longest: u64 = 0
+    chain_time: f64 = 0.0
+    untouched: f64 = 0.0
+    // How much a stone can still be livened up: 1 at the hack, falling as it runs.
+    fresh: f64 = 1.0
+    touched: u64 = 0
+    clear: f64 = 0.0
+    pushes: u64 = 0
+    relays: u64 = 0
+    // Times the Vicar has stepped in, and bells and lanterns called at.
+    hymns: u64 = 0
+    called: u64 = 0
+    swan: u64 = 0
+    sung: f64 = 0.0
+    avalanche: f64 = 0.0
+    slid: u64 = 0
+    lift: f64 = -1.0
+    lift_from: f64 = 0.0
+    beat: f64 = 0.0
+    supper: u64 = 0
+    bonus: f64 = 0.0
+    ring: u64 = 0
+    edge: u64 = 0
+    // Shouting.
+    breath: f64 = 0.0
+    calling: f64 = 0.0
+    wind: f64 = 0.0
+    line: f64 = 0.0
+    // The rings the village paints where it thinks this one will stop.
+    house_x: f64 = 0.0
+    house_y: f64 = 0.0
+    house_r: f64 = 0.0
+    // The other stone.
+    old: Stone = Stone {}
+    old_state: u64 = 0
+    old_due: u64 = 0
+    finale: u64 = 0
+    tries: u64 = 0
+    together: f64 = 0.0
+    measure: f64 = 0.0
+    trial: u64 = 0
+    trial_best: f64 = 0.0
+    // Over Skerry: matches answered, tries lost since, and the one being played.
+    answers: u64 = 0
+    losses: u64 = 0
+    matched: u64 = 0
+    sent: u64 = 0
+    mine: u64 = 0
+    laid: u64 = 0
+    // The score, the end being played, who goes first in it, and once it is
+    // over how many points it was worth.
+    ours: u64 = 0
+    theirs: u64 = 0
+    end: u64 = 0
+    first: u64 = 0
+    closed: u64 = 0
+    points: u64 = 0
+    won: u64 = 0
+    // Who lies nearest the button (0 nobody, 1 us, 2 them) and by how much.
+    lying: u64 = 0
+    near: f64 = 99.0
+    prize: f64 = 0.0
+    // The favour being done (kind + 1), how much is asked, how far along, and
+    // 1 once spoilt or 2 once done on this throw. Thanks are one bit a kind.
+    favour: u64 = 0
+    favour_goal: f64 = 0.0
+    favour_far: f64 = 0.0
+    favour_got: f64 = 0.0
+    // Where the last letter stopped. After a few tries the box is carried over to it.
+    letter: f64 = 0.0
+    // Metres of this throw that no longer count against the stone.
+    renewed: f64 = 0.0
+    lighthouse: u64 = 0
+    // Slips they will still overlook on this throw.
+    pardons: u64 = 0
+    pardoned: f64 = -9.0
+    favour_off: u64 = 0
+    thanks: u64 = 0
+    favours: u64 = 0
+    favour_tries: u64 = 0
+    favour_place: u64 = 0
+    // 1 while somebody other than the stone is doing the touching.
+    others: u64 = 0
+    missed: [u64; 3] = [0; 3]
+    // What the village has built with them, and what a building is doing now.
+    works: [u64; 5] = [0; 5]
+    favour_spent: u64 = 0
+    smoked: f64 = 0.0
+    gust: f64 = 0.0
+    weir: f64 = 0.0
+    // Lamps lit along the road in the last winter, one bit each.
+    road: u64 = 0
+    dark: u64 = 0
+    // Pace the boom has soaked up so far. It is only barrels and rope.
+    battered: f64 = 0.0
+    // The fjord as it was, put away while a match is on.
+    stashed: u64 = 0
+    shelf: [Stone; 34] = [Stone {}; 34]
+    lit: [f64; 46] = [0.0; 46]
+    pad: Pad = Pad {}
+    stats: Stats = Stats {}
+    next: Stats = Stats {}
+    broom: Broom = Broom {}
+    crew: [Mate; 8] = [Mate {}; 8]
+    stones: [Stone; 40] = [Stone {}; 40]
+    trail: [f32; 1400] = [0.0; 1400]
+    serial: u64 = 0
+    signals: [Signal; 128] = [Signal {}; 128]
+}
+
+pub const EV_THROW: u64 = 1
+pub const EV_RELEASE: u64 = 2
+pub const EV_HIT: u64 = 3
+pub const EV_BANK: u64 = 4
+pub const EV_KNOCK: u64 = 5
+pub const EV_HOP: u64 = 6
+pub const EV_LAND: u64 = 7
+pub const EV_TRIP: u64 = 8
+pub const EV_STOP: u64 = 9
+pub const EV_CHAIN_END: u64 = 10
+pub const EV_CALL: u64 = 11
+pub const EV_SPECIAL: u64 = 12
+pub const EV_PUSH: u64 = 13
+pub const EV_RELAY: u64 = 14
+pub const EV_SURGE: u64 = 15
+pub const EV_AVALANCHE: u64 = 16
+pub const EV_GREAT: u64 = 17
+pub const EV_GATE: u64 = 18
+pub const EV_LIFT: u64 = 19
+pub const EV_SPLIT: u64 = 20
+pub const EV_OLD: u64 = 21
+pub const EV_BESIDE: u64 = 22
+pub const EV_SWAN: u64 = 23
+pub const EV_BEAT: u64 = 24
+pub const EV_STORY: u64 = 25
+pub const EV_MEASURE: u64 = 26
+pub const EV_ENDED: u64 = 27
+pub const EV_WIND: u64 = 28
+pub const EV_BLUE: u64 = 29
+pub const EV_YOURS: u64 = 30
+pub const EV_ANSWER: u64 = 31
+pub const EV_FAVOUR: u64 = 32
+pub const EV_SPOILT: u64 = 33
+pub const EV_WORK: u64 = 34
+pub const EV_ROSETTE: u64 = 35
+pub const EV_END: u64 = 36
+pub const EV_LAMP: u64 = 37
+pub const EV_DARK: u64 = 38
+pub const BOOM_HOLDS: f64 = 30.0
+
+/// Hits from other sources than Thing kinds.
+pub const HIT_STONE: u64 = 20
+pub const HIT_BANK: u64 = 21
+pub const HIT_GOLD: u64 = 22
+pub const GOLD: u64 = 77
+
+/// Old stones live in slots 2 to 35; loose pieces of stone in the last four.
+pub const SPARE: u64 = 36
+pub const CHIP: u64 = 100
+
+pub fn emit(mut g: Game, kind: u64, x: f64, y: f64, value: f64, which: u64) {
+    g.signals[g.serial % 128] = Signal { kind, x, y, value, which }
+    g.serial += 1
+}
+
+/// Further out, word travels further.
+pub fn act_pay(y: f64) -> f64 {
+    if y < NARROWS { return 1.0 }
+    if y < GLACIER { return 1.8 }
+    if y < SHORE { return 3.0 }
+    5.0
+}
+
+pub const CAMPS: u64 = 7
+pub fn camp_at(camp: u64) -> f64 {
+    let at: [f64; 7] = [0.0, 1000.0, 2000.0, 3520.0, 5540.0, 7560.0, 9300.0]
+    if camp < CAMPS { at[camp] } else { 0.0 }
+}
+/// Hacks already reached, as long as this winter's ice runs well past them. The
+/// last one is cut for you once you have been anywhere near it.
+pub fn camps_open(g: Game) -> u64 {
+    let n: u64 = 1
+    while n < CAMPS && g.far + (if n == 6 { 600.0 } else { 0.0 }) >= camp_at(n) && camp_at(n) + 300.0 < edge_of(g) { n += 1 }
+    n
+}
+
+/// Pay for touching something. Each link in a chain is worth more than the last.
+pub fn score(mut g: Game, kind: u64, x: f64, y: f64, worth: f64) {
+    if g.matched > 0 { return }
+    favour_hit(mut g, kind)
+    g.chain += 1
+    g.hits += 1
+    if g.touched == 0 { g.clear = g.stones[0].y - g.start }
+    g.touched = 1
+    g.untouched = 0.0
+    g.chain_time = g.stats.window
+    if g.chain > g.longest { g.longest = g.chain }
+    if kind == BELL || kind == LANTERN || kind == HIT_GOLD { g.called += 1 }
+    if g.crew[FOLK_BAILIFF].here == 1 && has(g, UP_HUNGRY_GOAT) { g.crew[FOLK_BAILIFF].wait -= 1.0 }
+    if g.crew[FOLK_OLAF].here == 1 && has(g, UP_POLKA) && g.calling <= 0.0 { g.breath = lower(1.0, g.breath + 0.083) }
+    let st = g.stats
+    let links = lower((g.chain - 1).to_f64(), 12.0)
+    let pay = worth * st.purse * act_pay(y) * (1.0 + st.chain * links)
+    g.purse += pay
+    let s = g.stones[0]
+    if s.mode == MOVING {
+        if st.momentum > 0.0 { s.vy += lift_of(g, s, st.momentum) }
+        if st.surge > 0.0 && g.chain % 5 == 0 {
+            s.vy += lift_of(g, s, st.surge)
+            emit(mut g, EV_SURGE, s.x, s.y, s.vy, g.chain)
+        }
+        g.stones[0] = s
+    }
+    emit(mut g, EV_HIT, x, y, pay, kind)
+    if st.chips > 0.0 && g.chain % st.chips.to_u64() == 0 { chip(mut g, 0.6) }
+    if st.slide > 0.0 && g.slid == 0 && g.chain >= st.slide.to_u64() {
+        g.slid = 1
+        g.avalanche = 7.0
+        emit(mut g, EV_AVALANCHE, x, y, 7.0, 0)
+    }
+}
+
+/// Pace a stone gains from a share of its launch. Everything that livens a stone
+/// up goes through here, so no build can keep one going for ever.
+pub fn lift_of(g: Game, s: Stone, share: f64) -> f64 {
+    if posting(g) { return 0.0 }
+    let room = bound(1.35 - s.vy / upper(1.0, g.launch), 0.0, 1.0)
+    share * g.launch * g.fresh * room
+}
+
+/// Knock a piece of stone loose to run alongside and score for itself.
+pub fn chip(mut g: Game, side: f64) {
+    let s = g.stones[0]
+    let slot = SPARE + g.serial % 4
+    let way = if g.serial % 2 == 0 { side } else { -side }
+    g.stones[slot] = Stone { mode: MOVING, kind: CHIP, x: s.x + way * 1.4, y: s.y + 0.4, vx: s.vx + way * 3.0, vy: s.vy * 1.04, radius: 0.34, mass: 0.35, spin: way * 2.0, lock: 0.3 }
+    emit(mut g, EV_SPLIT, s.x, s.y, s.vy, slot)
+}
+
+pub fn worth(g: Game, kind: u64) -> f64 {
+    if kind == BELL { return 2.0 * g.stats.bells }
+    if kind == LANTERN { return 4.0 }
+    if kind == HUT { return 5.0 }
+    if kind == SEAL { return 5.0 * g.stats.seals }
+    if kind == BARREL { return 5.0 }
+    if kind == SNOWMAN { return 2.0 }
+    if kind == MOUND { return 2.0 }
+    3.0
+}
+
+/// Set something off without the stone having to hit it: a child with a stick,
+/// a flying barrel, the far end of a broom.
+pub fn touch(mut g: Game, mut c: Course, i: u64, share: f64) {
+    let t = c.things[i]
+    if t.state == 1 || t.state == 9 || t.state == 2 { return }
+    let gold = t.kind == LANTERN && t.which == GOLD
+    t.state = 1
+    t.t = 0.0
+    t.face = g.stones[0].vx.atan2(g.stones[0].vy)
+    if t.kind == LANTERN && g.stats.relight > 0.0 { t.state = 2 }
+    c.things[i] = t
+    if t.kind == BELL {
+        let s = g.stones[0]
+        s.vy += lift_of(g, s, g.stats.ring * share)
+        g.stones[0] = s
+    }
+    let kind = if gold { HIT_GOLD } else { t.kind }
+    score(mut g, kind, t.x, t.y, worth(g, t.kind) * share * (if gold { 10.0 } else { 1.0 }))
+    if g.stats.burst > 0.0 && t.kind != BELL { light_fuses(mut g, mut c, i, g.stats.burst, 6) }
+    else if g.stats.toll == 0.0 && (t.kind == BARREL || t.kind == SNOWMAN || t.kind == LANTERN) { light_fuses(mut g, mut c, i, 7.0, 1) }
+}
+
+/// Neighbours of a burst go off a moment later, the nearer the sooner.
+pub fn light_fuses(mut g: Game, mut c: Course, i: u64, far: f64, most: u64) {
+    let from = c.things[i]
+    let j = first_from(c, from.y - far)
+    let n: u64 = 0
+    while j < c.count && c.things[j].y < from.y + far && n < most {
+        let t = c.things[j]
+        let d = mag(t.x - from.x, t.y - from.y)
+        if j != i && t.state == 0 && d < far && t.kind < CRACK && t.kind != SEAL {
+            t.state = 3
+            t.t = -0.06 - d * 0.045
+            c.things[j] = t
+            n += 1
+        } else if j != i && t.state == 0 && d < far && (t.kind == BARREL || t.kind == SNOWMAN) {
+            t.state = 3
+            t.t = -0.06 - d * 0.045
+            c.things[j] = t
+            n += 1
+        }
+        j += 1
+    }
+}
+
+pub fn burn_fuses(mut g: Game, mut c: Course, y: f64) {
+    let j = first_from(c, y - 30.0)
+    while j < c.count && c.things[j].y < y + 60.0 {
+        if c.things[j].state == 3 && c.things[j].t >= 0.0 { touch(mut g, mut c, j, 0.8) }
+        j += 1
+    }
+}
+
+/// The hacks further out are cut higher up the bank: a faster start.
+pub fn slope_of(g: Game) -> f64 {
+    let steep: [f64; 7] = [1.0, 1.25, 1.4, 1.65, 1.8, 1.9, 1.3]
+    if g.trial > 0 || g.matched > 0 { 1.0 } else if road_open(g) && g.finale == 0 { upper(1.7, steep[g.camp]) } else { steep[g.camp] }
+}
+pub fn launch_speed(g: Game) -> f64 {
+    let w = bound(g.pad.weight, 0.0, 1.0)
+    slope_of(g) * g.stats.speed * (0.45 + 0.55 * w) * (if is_clean(g) { g.stats.clean } else { 1.0 })
+}
+/// The mark sits just short of everything Una has.
+pub fn is_clean(g: Game) -> bool { (g.pad.weight - 0.9).abs() <= g.stats.mark }
+
+/// Put things back for the next throw. Lit lanterns stay lit.
+pub fn tidy(mut g: Game, mut c: Course) {
+    for i in 0..c.count {
+        let t = c.things[i]
+        t.t = 99.0
+        if t.state != 2 { t.state = 0 }
+        if t.kind == LANTERN && t.which == GOLD { t.which = 0 }
+        c.things[i] = t
+    }
+    if knows(g, KNIT_GOLDEN_LANTERNS) && g.throws % 2 == 0 {
+        let j = first_from(c, g.start + 40.0 + ((g.throws * 137) % 260).to_f64())
+        while j < c.count {
+            if c.things[j].kind == LANTERN {
+                c.things[j].which = GOLD
+                c.things[j].state = 0
+                break
+            }
+            j += 1
+        }
+    }
+}
+
+pub fn mods_of(g: Game) -> u64 {
+    let m: u64 = 0
+    if g.creed == CARNAGE && has(g, UP_REBUILD) { m += 1 }
+    if g.creed == GLIDE && has(g, UP_MIRROR_ICE) { m += 2 }
+    if has(g, UP_RAMPS) { m += 4 }
+    m
+}
+
+/// Stand in the hack.
+pub fn ready(mut g: Game, mut ice: Ice, mut c: Course) {
+    g.phase = READY
+    g.since = 0.0
+    for i in 0..FOLK_KINDS { g.crew[i] = Mate { here: hired(g, i), x: -1.5 + 0.8 * i.to_f64(), y: 4.0 + i.to_f64() } }
+    g.stats = figure(g)
+    if g.trial > 0 && !own_build(g.trial - 1) { g.stats = trial_stats(g.trial - 1) }
+    if g.trial == TRIAL_HUNDRED + 1 { g.stats.crowd = 100.0 }
+    if g.matched > 0 { g.stats = match_stats() }
+    if g.trial > 0 { g.trial_best = g.hits.to_f64() }
+    if g.finale == 1 { g.camp = 0 }
+    g.start = if g.trial > 0 { trial_of(g.trial - 1).start } else if g.matched > 0 { match_of(g.matched).start } else { camp_at(g.camp) }
+    let l = lane(c, g.start)
+    g.stones[0] = Stone { mode: HELD, kind: if g.matched > 0 { STONE_FAITHFUL } else { g.stone }, x: l.x, y: g.start, mass: g.stats.mass }
+    g.stones[1].mode = GONE
+    for i in SPARE..STONES { g.stones[i].mode = GONE }
+    g.broom = Broom {}
+    g.lift = -1.0
+    g.pardons = lower(3.0, (g.favour_tries / 4).to_f64()).to_u64()
+    g.pardoned = -9.0
+    g.avalanche = 0.0
+    g.calling = 0.0
+    g.purse = 0.0
+    g.chain = 0
+    if g.old_state != 0 && g.finale == 0 { g.old_state = 0 }
+    tidy(mut g, mut c)
+    if g.favour == FAV_LAUNDRY + 1 && working(g) { raise_ramps(g, mut c) }
+    paint_house(mut g, c)
+    c.worn = if g.stats.worn > 0.0 && g.trial == 0 && g.matched == 0 { g.winter_far } else { 0.0 }
+    ice.high = 0
+    follow(mut ice, c, g.start)
+}
+
+pub fn hired(g: Game, i: u64) -> u64 {
+    if g.matched > 0 || (g.trial > 0 && !own_build(g.trial - 1)) { return 0 }
+    if g.trial == TRIAL_HUNDRED + 1 { return 1 }
+    let who: [u64; 8] = [UP_GRAN, UP_TWINS, UP_TWINS, UP_VICAR, UP_BAILIFF, UP_ANDERS, UP_POSTMISTRESS, UP_OLAF]
+    if g.ranks[who[i]] > 0 { 1 } else { 0 }
+}
+
+pub fn paint_house(mut g: Game, c: Course) {
+    g.house_r = 0.0
+    if posting(g) {
+        // Where a middling throw would stop if nobody swept.
+        g.stats.warm = 0.0
+        g.stats.glass = 0.0
+        g.stats.boil = 0.0
+        g.stats.spring = 0.0
+        g.stats.bank = lower(g.stats.bank, 0.6)
+        g.favour_far = letter_far(g, c)
+        if g.letter > 30.0 { g.favour_far = mix(g.favour_far, g.letter, bound(0.25 * (g.favour_tries.to_f64() - 2.0), 0.0, 0.9)) }
+        g.house_y = g.start + g.favour_far
+        while near_gate(g.house_y) { g.house_y += 15.0 }
+        g.house_x = lane(c, g.house_y).x
+        g.house_r = (10.0 + lower(60.0, g.favour_far * 0.05)) * (1.0 + 0.2 * lower(g.favour_tries.to_f64(), 8.0))
+        return
+    }
+    if g.matched > 0 {
+        g.house_y = g.start + match_of(g.matched).run
+        g.house_x = lane(c, g.house_y).x
+        g.house_r = 6.0
+        return
+    }
+    if g.trial == TRIAL_BUTTON + 1 || g.trial == TRIAL_DRAW + 1 {
+        g.house_y = g.start + (if g.trial == TRIAL_BUTTON + 1 { 170.0 } else { 340.0 })
+        g.house_x = lane(c, g.house_y).x
+        g.house_r = 8.0
+        return
+    }
+    if g.stats.house <= 0.0 || g.finale == 1 || g.trial > 0 { return }
+    let run = upper(70.0, g.last * 1.04 + 4.0)
+    let y = g.start + run
+    while near_gate(y) { y += 15.0 }
+    if y > OVER_SKERRY - 60.0 { y = OVER_SKERRY - 60.0 }
+    let l = lane(c, y)
+    g.house_y = y
+    g.house_x = l.x + l.w * 0.35 * (g.throws.to_f64() * 1.7).sin()
+    g.house_r = bound(7.0 + run * 0.012, 7.0, 30.0)
+}
+
+/// Let go of the hack.
+pub fn throw_stone(mut g: Game) {
+    if g.phase != READY { return }
+    g.phase = DELIVERY
+    g.since = 0.0
+    g.throws += 1
+    g.winter_throws += 1
+    g.clean = if is_clean(g) { 1 } else { 0 }
+    g.launch = launch_speed(g)
+    g.purse = 0.0
+    g.chain = 0
+    g.longest = 0
+    g.chain_time = 0.0
+    g.untouched = 0.0
+    g.touched = 0
+    g.pushes = g.stats.pushes.to_u64()
+    g.relays = g.stats.relay.to_u64()
+    g.hymns = 0
+    g.called = 0
+    // Nobody helps it along when it is supposed to stop.
+    if posting(g) { g.pushes = 0; g.relays = 0 }
+    g.swan = 0
+    g.sung = 0.0
+    g.renewed = 0.0
+    g.lighthouse = 0
+    g.slid = 0
+    g.bonus = 0.0
+    g.ring = 0
+    g.edge = 0
+    settle_for_less(mut g)
+    g.favour_got = 0.0
+    g.favour_off = 0
+    g.smoked = 0.0
+    g.gust = 0.0
+    g.weir = 0.0
+    g.supper = if knows(g, KNIT_FISH_SUPPER) && g.throws % 4 == 0 && g.trial == 0 && g.matched == 0 { 1 } else { 0 }
+    g.breath = if knows(g, KNIT_CHORUS) { 1.0 } else { 0.35 }
+    emit(mut g, EV_THROW, 0.0, 0.0, g.pad.weight, g.clean)
+}
+
+/// The slide out of the hack: a few metres of push with the stone in hand.
+pub fn deliver(mut g: Game, c: Course, dt: f64) {
+    let s = g.stones[0]
+    let v = g.launch
+    let l = lane(c, s.y)
+    let heading = g.pad.aim * 0.3 + l.dx.atan()
+    let u = g.since / 0.75
+    let now = v * ease(u, 0.0, 1.0)
+    s.vx = now * heading.sin()
+    s.vy = now * heading.cos()
+    s.x += s.vx * dt
+    s.y += s.vy * dt
+    s.spin = 0.0
+    if u >= 1.0 {
+        s.mode = MOVING
+        s.spin = g.pad.turn * 1.6
+        g.phase = SLIDING
+        g.since = 0.0
+        if g.stats.stones > 1.0 {
+            g.stones[1] = Stone { mode: MOVING, kind: g.stone, x: s.x + 0.5, y: s.y - 2.4, vx: s.vx, vy: s.vy * 0.985, mass: g.stats.mass, spin: -s.spin }
+        }
+        emit(mut g, EV_RELEASE, s.x, s.y, v, g.clean)
+    }
+    g.stones[0] = s
+}
+
+/// Move the broom, work out how well it is being used and wet the ice.
+pub fn sweep(mut g: Game, mut ice: Ice, mut c: Course, dt: f64) {
+    let b = g.broom
+    let st = g.stats
+    let s = g.stones[0]
+    let tx = g.pad.x
+    let ty = g.pad.y
+    if g.pad.rhythm > 0 && g.pad.down == 1 {
+        // Looked after: long slow strokes while she gets her breath back.
+        if b.puff < 0.12 { b.easy = 1 } else if b.puff > 0.6 { b.easy = 0 }
+        let pace: f64 = if g.pad.rhythm == 2 && b.easy == 1 { 0.45 } else { 1.5 }
+        b.beat += dt * pace
+        tx += 0.62 * (b.beat * 2.0 * PI).sin()
+        ty += 0.3 * (b.beat * 2.0 * PI).cos()
+    }
+    tx = bound(tx, -st.reach, st.reach)
+    ty = bound(ty, 0.85, 4.4)
+    // A spring with weight behind it, so the broom drags instead of snapping.
+    b.vx += ((tx - b.x) * 260.0 - b.vx * 27.0) * dt
+    b.vy += ((ty - b.y) * 260.0 - b.vy * 27.0) * dt
+    let v = mag(b.vx, b.vy)
+    if v > 11.0 {
+        b.vx *= 11.0 / v
+        b.vy *= 11.0 / v
+    }
+    b.x += b.vx * dt
+    b.y += b.vy * dt
+    let on = g.pad.down == 1 && s.z < 0.6 && s.mode == MOVING && g.lift < 0.0
+    b.down = toward(b.down, if on { 1.0 } else { 0.0 }, 14.0, dt)
+    let full: f64 = if st.feather > 0.0 { 1.0 } else { 2.3 }
+    b.stroke = toward(b.stroke, bound(v / full, 0.0, 1.0), if v > b.stroke * full { 14.0 } else { 3.2 }, dt)
+    let work = b.stroke * b.down
+    // Breath. Easy strokes are free; scrubbing spends it; resting brings it back.
+    if work > 0.35 { b.puff -= (work - 0.2) * dt / st.puff * (if st.feather > 0.0 { 0.35 } else { 1.0 }) } else { b.puff += dt * st.rest }
+    b.puff = bound(b.puff, 0.0, 1.0)
+    let lungs = mix(0.42, 1.0, ease(b.puff, 0.0, 0.18))
+    let lapse: f64 = if st.keep_time > 0.0 { 0.15 } else { 1.4 }
+    // Steady is what counts, not fast.
+    let steady = work > 0.26
+    b.groove = toward(b.groove, if steady { 1.0 } else { 0.0 }, if steady { 0.6 } else { lapse }, dt)
+    if on {
+        let effort = (0.28 + 0.72 * b.stroke) * lungs * b.down * (1.0 + st.groove * b.groove)
+        let ahead = (0.35 + s.vy * 0.2) * st.ahead
+        wipe(mut ice, s.x + b.x, s.y + b.y, st.half, 0.35 + s.vy * 0.05, ahead, 1.0 - (-st.melt * effort * dt).exp())
+        if st.scrape > 0.0 && b.stroke > 0.3 { scrape(mut ice, s.x + b.x, s.y + b.y, st.half + 0.3, ahead) }
+    }
+    g.broom = b
+    if on && st.flail > 0.0 {
+        let j = first_from(c, s.y + b.y - 1.5)
+        while j < c.count && c.things[j].y < s.y + b.y + 1.5 {
+            let t = c.things[j]
+            if (t.kind == BELL || t.kind == LANTERN || t.kind == BARREL || t.kind == SNOWMAN) && (t.x - s.x - b.x).abs() < 1.3 { touch(mut g, mut c, j, 1.0) }
+            j += 1
+        }
+    }
+}
+
+/// Everything a moving stone can run into on this step.
+pub fn meet(mut g: Game, mut c: Course, i: u64) {
+    let j = first_from(c, g.stones[i].y - 14.0)
+    while j < c.count && c.things[j].y < g.stones[i].y + 14.0 {
+        let s = g.stones[i]
+        let t = c.things[j]
+        let at = j
+        j += 1
+        if t.state == 9 || t.kind >= PATCH_BLACK { continue }
+        let dx = s.x - t.x
+        let dy = s.y - t.y
+        if t.kind == CRACK {
+            if s.z > 0.05 || dx.abs() > t.r || t.t < 0.8 { continue }
+            let line = dy - dx * t.face
+            if line > -0.55 - s.vy * DT && line < 0.3 && s.vy > 0.0 {
+                t.t = 0.0
+                c.things[at] = t
+                if s.vy > 6.5 || g.stats.spring > 0.0 {
+                    s.vz = 2.6 + 1.5 * g.stats.spring
+                    if g.stats.spring > 0.0 { s.vy += lift_of(g, s, 0.09) }
+                    s.from = s.y
+                    g.stones[i] = s
+                    score(mut g, CRACK, s.x, s.y, 3.0)
+                    emit(mut g, EV_HOP, s.x, s.y, s.vy, 0)
+                } else {
+                    s.vx *= 0.4
+                    s.vy *= 0.4
+                    s.vz = 1.3
+                    g.stones[i] = s
+                    emit(mut g, EV_TRIP, s.x, s.y, s.vy, 0)
+                }
+            }
+            continue
+        }
+        if dx * dx + dy * dy > 20.0 || s.z > 1.2 { continue }
+        if t.kind == RAMP {
+            if s.z < 0.1 && t.t > 0.8 && dx.abs() < t.r && dy > -0.4 - s.vy * DT && dy < 0.6 && s.vy > 3.0 {
+                t.t = 0.0
+                c.things[at] = t
+                s.vz = 1.6 + lower(s.vy, 45.0) * 0.16
+                s.from = s.y
+                g.stones[i] = s
+                score(mut g, RAMP, s.x, s.y, 3.0)
+                emit(mut g, EV_HOP, s.x, s.y, s.vy, 1)
+            }
+            continue
+        }
+        if t.kind == BELL {
+            if t.state != 1 && dx * dx + dy * dy < t.r * t.r { touch(mut g, mut c, at, 1.0) }
+            continue
+        }
+        if t.kind == LANTERN && t.state == 2 {
+            // Already lit: it pays as you pass.
+            if t.t > 3.0 && dy.abs() < 0.5 && dx.abs() < 4.0 {
+                t.t = 0.0
+                c.things[at] = t
+                score(mut g, LANTERN, t.x, t.y, 4.0 * upper(g.stats.relight, if g.lighthouse == 1 { 4.0 } else { 0.0 }))
+            }
+            continue
+        }
+        if t.kind == LANTERN || t.kind == BARREL || t.kind == SNOWMAN {
+            if t.state == 1 {
+                // Rebuilding: up again behind you before the snow has settled.
+                if t.kind == SNOWMAN && c.mods % 2 == 1 && t.t > 2.5 && dy < -3.0 { t.state = 0; c.things[at] = t }
+                continue
+            }
+            if dx * dx + dy * dy > (t.r + s.radius) * (t.r + s.radius) { continue }
+            // Light things break and take a little pace with them.
+            let cost = if t.kind == LANTERN { 0.05 } else if t.kind == BARREL { 0.06 } else { 0.035 }
+            let keep = 1.0 - cost * g.stats.toll
+            let v = mag(s.vx, s.vy)
+            s.vx = s.vx * keep + dx * 0.035 * lower(v, 25.0) * g.stats.toll
+            s.vy *= keep
+            g.stones[i] = s
+            touch(mut g, mut c, at, 1.0)
+            c.things[at].face = s.vx.atan2(s.vy)
+            shatter(mut g, i, v)
+            continue
+        }
+        // Seals, huts and drifts.
+        let gap = t.r + s.radius
+        if dx * dx + dy * dy >= gap * gap { continue }
+        if (g.stats.wreck > 0.0 || s.mass > 2.0) && t.kind != SEAL {
+            t.state = 9
+            t.t = 0.0
+            c.things[at] = t
+            s.vx *= 0.99
+            s.vy *= 0.98
+            g.stones[i] = s
+            score(mut g, t.kind, t.x, t.y, worth(g, t.kind) * 1.6)
+            if g.stats.burst > 0.0 { light_fuses(mut g, mut c, at, g.stats.burst, 6) }
+            continue
+        }
+        let bounce = if t.kind == SEAL { 0.9 } else if t.kind == HUT { 0.72 } else { 0.62 }
+        let v = mag(s.vx, s.vy)
+        let hard = bump(mut s, t.x, t.y, t.r, bounce)
+        if hard > 0.3 {
+            if t.kind == SEAL {
+                // An affronted seal always sends you on your way, up the fjord.
+                let d = upper(0.01, mag(dx, dy))
+                s.vx += dx / d * g.stats.shove * 0.5
+                s.vy = upper(s.vy, v * 0.8) + lift_of(g, s, g.stats.shove * 0.045)
+            } else { s.vy = upper(s.vy, 0.45 * v) }
+            s.vx = bound(s.vx, -9.0, 9.0)
+            t.t = 0.0
+            let first = t.state == 0
+            t.state = 1
+            c.things[at] = t
+            g.stones[i] = s
+            score(mut g, t.kind, t.x, t.y, worth(g, t.kind) * (if first { 1.0 } else { 0.3 }))
+            shatter(mut g, i, hard)
+        } else { g.stones[i] = s }
+    }
+}
+
+/// The Splitter does what it was made for, once.
+pub fn shatter(mut g: Game, i: u64, hard: f64) {
+    if i != 0 || g.stones[0].kind != STONE_SPLITTER || g.stones[0].from < 0.0 || hard < 2.0 { return }
+    g.stones[0].from = -1.0
+    chip(mut g, 0.8)
+    chip(mut g, 0.8)
+    chip(mut g, 0.4)
+}
+
+pub fn banks(mut g: Game, i: u64, l: Lane) {
+    let s = g.stones[i]
+    let edge = l.w - s.radius
+    let off = s.x - l.x
+    // Human Wall: a gentle push home long before the snow.
+    if g.stats.wall > 0.0 && off.abs() > edge * 0.62 && s.z <= 0.0 { s.vx -= (if off > 0.0 { 1.0 } else { -1.0 }) * 0.22 * (off.abs() / edge) }
+    if off.abs() <= edge { g.stones[i] = s; return }
+    let way = if off > 0.0 { -1.0 } else { 1.0 }
+    let n = (1.0 + l.dx * l.dx).sqrt()
+    let nx = way / n
+    let ny = -way * l.dx / n
+    s.x = l.x - way * edge
+    let closing = -(s.vx * nx + s.vy * ny)
+    if closing <= 0.0 { g.stones[i] = s; return }
+    let j = closing * (1.0 + g.stats.bank)
+    s.vx += nx * j
+    s.vy += ny * j
+    if closing > 0.5 {
+        if i == 0 && g.favour > 0 && no_banks(g.favour - 1) { slip_up(mut g) }
+        if g.stats.bank < 1.0 {
+            let keep = 1.0 - bound(closing * 0.012, 0.0, 0.12)
+            s.vx *= keep
+            s.vy *= keep
+        } else { s.vy += lift_of(g, s, 0.004 * lower(closing, 10.0)) }
+        g.stones[i] = s
+        emit(mut g, EV_BANK, s.x - way * s.radius, s.y, closing, i)
+        if closing > 2.4 && s.lock <= 0.0 {
+            g.stones[i].lock = 0.5
+            score(mut g, HIT_BANK, s.x, s.y, 2.0)
+        }
+        return
+    }
+    g.stones[i] = s
+}
+
+/// How much of the usual friction the thrown stone feels right now.
+pub fn easing(mut g: Game, c: Course, v: f64) -> f64 {
+    let st = g.stats
+    let s = g.stones[0]
+    let k: f64 = 1.0
+    if g.matched > 0 { return 1.0 }
+    if posting(g) { return tiring(s.y, g.fresh) }
+    if st.quiet > 0.0 { k *= 1.0 - lower(0.6, st.quiet * g.untouched) * g.fresh }
+    if st.worn > 0.0 && s.shine > 0.2 && s.wet < 0.9 { k *= 1.0 - st.worn }
+    if g.pad.turn != 0.0 && st.handle > 0.0 { k *= 1.0 - st.handle }
+    if st.sense > 0.0 {
+        g.line = line_at(c, s, s.y)
+        if (s.x - g.line).abs() < 1.1 { k *= 1.0 - st.sense }
+    }
+    // The last glide is long, but it is a last glide.
+    if g.form == FORM_FAN && crew_size(g) > 1 && has(g, UP_DRILL_BOOK) { k *= 1.0 - 0.22 * ease(v, 10.0, 24.0) }
+    if g.swan == 1 { k *= mix(0.3, 1.15, ease(g.sung, 5.0, 22.0)) }
+    // Being shouted for is worth more than any amount of water.
+    if g.calling > 0.0 { k *= 0.55 } else if st.soup > 0.0 { k *= 0.86 }
+    k *= 1.0 - 0.42 * warmth(broom_power(g), 11.0) - 0.30 * warmth(crew_power(g), 8.0)
+    if g.crew[FOLK_GRAN].here == 1 && has(g, UP_GRAN_DUET) { k *= 1.0 - 0.09 * g.broom.stroke * g.broom.down }
+    if g.crew[FOLK_OLAF].here == 1 && has(g, UP_WALTZ) { k *= 1.0 - 0.15 * g.broom.groove }
+    if g.smoked > 0.0 { k *= 0.5 }
+    if s.y < g.weir { k *= 0.55 }
+    k * tiring(s.y, g.fresh) * weary(g.since)
+}
+
+/// Wet ice can only get so wet. What the brooms do beyond that warms the band
+/// itself, so a stronger broom or a bigger crew is always felt.
+pub fn warmth(power: f64, half: f64) -> f64 { power / (power + half) }
+pub fn broom_power(g: Game) -> f64 {
+    let b = g.broom
+    let lungs = mix(0.42, 1.0, ease(b.puff, 0.0, 0.18))
+    g.stats.melt * b.down * b.stroke * lungs * (1.0 + g.stats.groove * b.groove)
+}
+pub fn crew_power(g: Game) -> f64 {
+    let sum: f64 = 0.0
+    let n: f64 = 1.0
+    for i in 0..FOLK_KINDS { if g.crew[i].here == 1 { sum += g.crew[i].work; n += 1.0 } }
+    sum + 0.12 * upper(0.0, g.stats.crowd - n) * g.stats.crew.sqrt()
+}
+
+/// Past what the throw put into it, the running band starts to drag, and the
+/// ice is rougher the further out it lies; salt gets into it.
+pub fn tiring(y: f64, fresh: f64) -> f64 {
+    let rough = 1.0 + 0.7 * ease(y, NARROWS, NARROWS + 200.0) + 1.6 * ease(y, GLACIER, GLACIER + 200.0) + 1.8 * ease(y, SHORE, SHORE + 200.0)
+    rough * (1.0 + 2.2 * (1.0 - fresh))
+}
+/// Every throw comes to an end. After two minutes the band is worn to nothing.
+pub fn weary(since: f64) -> f64 {
+    let over = upper(0.0, since - 110.0) / 25.0
+    1.0 + over * over
+}
+pub fn fresh_at(g: Game, y: f64, launch: f64) -> f64 {
+    let own = launch / slope_of(g)
+    let run = upper(0.0, y - g.start - g.renewed) / (12.0 + own * own * 1.1)
+    1.0 / (1.0 + run * run)
+}
+
+/// The perfect line: through the next bell if there is one, else up the middle.
+pub fn line_at(c: Course, s: Stone, y: f64) -> f64 {
+    let j = first_from(c, y)
+    let l = lane(c, y)
+    while j < c.count && c.things[j].y < y + 45.0 {
+        let t = c.things[j]
+        if t.kind == BELL && t.state == 0 {
+            let u = ease(45.0 - (t.y - y), 0.0, 45.0)
+            return mix(l.x, t.x, u)
+        }
+        j += 1
+    }
+    l.x
+}
+
+pub fn roll_stone(mut g: Game, mut ice: Ice, mut c: Course, i: u64, dt: f64) {
+    let ours = i < 2
+    let v0 = mag(g.stones[i].vx, g.stones[i].vy)
+    let ease_off = if ours { easing(mut g, c, v0) } else if g.stones[i].kind == CHIP { 0.7 } else { 0.8 }
+    let boil = if i == 0 && g.stats.boil > 0.0 { ease(g.broom.groove, 0.6, 0.95) } else { 0.0 }
+    let s = g.stones[i]
+    let l = lane(c, s.y)
+    s.lock -= dt
+    if s.z > 0.0 || s.vz > 0.0 {
+        s.vz -= G * dt
+        s.z += s.vz * dt
+        s.air += dt
+        s.angle += s.spin * dt
+        if g.stats.air > 0.0 && ours { g.purse += g.stats.air * s.vy * dt * 0.5 * act_pay(s.y) * g.stats.purse }
+        if s.z <= 0.0 {
+            s.z = 0.0
+            let hop = s.kind == STONE_SKIPPER && s.air > 0.12 && s.vy > 3.5
+            emit(mut g, EV_LAND, s.x, s.y, s.air, i)
+            s.vz = if hop { lower(1.9, 0.5 + s.vy * 0.05) } else { 0.0 }
+            // Every landing costs it a little, more the further out it is.
+            if hop { s.vy *= 1.0 - lower(0.12, 0.005 * tiring(s.y, if ours { g.fresh } else { 0.5 })) }
+            if hop && i == 0 {
+                if g.chain > 0 { g.chain_time = g.stats.window }
+                // Skips are counted. Everybody on the shore counts them.
+                if g.trial == 0 && g.matched == 0 && g.finale == 0 && !posting(g) && s.vy > 6.0 {
+                    let pay = 1.5 * g.stats.purse * act_pay(s.y) * (1.0 + g.stats.chain * lower(g.chain.to_f64(), 12.0))
+                    g.purse += pay
+                }
+            }
+            s.air = 0.0
+        }
+    } else {
+        feel(mut s, ice, g.stats)
+        // The Skipper cannot help itself.
+        if s.kind == STONE_SKIPPER && (s.ice == ICE_SLUSH || s.ice == ICE_FROST || (g.clock * 0.7).sin() > 0.985) && s.vy > 4.0 { s.vz = 1.9 }
+        let v = slide(mut s, g.stats, l, ease_off, boil, dt)
+        if v < 0.14 {
+            s.vx = 0.0
+            s.vy = 0.0
+            s.mode = RESTING
+        }
+    }
+    s.x += s.vx * dt
+    s.y += s.vy * dt
+    if s.y < g.start + 0.6 && ours {
+        s.y = g.start + 0.6
+        s.vy = upper(0.0, s.vy)
+    }
+    g.stones[i] = s
+    banks(mut g, i, l)
+    if g.stones[i].mode == MOVING { meet(mut g, mut c, i) }
+}
+
+pub fn knock_all(mut g: Game) {
+    for i in 0..STONES {
+        if g.stones[i].mode != MOVING { continue }
+        for j in 0..STONES {
+            if i == j || g.stones[j].mode < MOVING { continue }
+            if j < i && g.stones[j].mode == MOVING { continue }
+            if (g.stones[i].y - g.stones[j].y).abs() > 1.6 { continue }
+            // Pieces and partners start out touching; let them get clear.
+            if g.stones[i].lock > 0.0 || g.stones[j].lock > 0.0 { continue }
+            let a = g.stones[i]
+            let b = g.stones[j]
+            let vy = a.vy
+            let hard = knock(mut a, mut b, g.stats.lively)
+            if hard <= 0.0 { continue }
+            if hard > 0.3 { b.mode = MOVING }
+            // Heavy or not, the stone being thrown always keeps some of its way.
+            if i == 0 && g.matched == 0 { a.vy = upper(a.vy, vy * 0.45) }
+            g.stones[i] = a
+            g.stones[j] = b
+            emit(mut g, EV_KNOCK, (a.x + b.x) * 0.5, (a.y + b.y) * 0.5, hard, j)
+            if hard > 0.6 {
+                g.stones[j].lock = 0.25
+                score(mut g, HIT_STONE, b.x, b.y, 6.0 * g.stats.old * (if has(g, UP_ECHO) { 2.5 } else { 1.0 }))
+                shatter(mut g, i, hard)
+            }
+        }
+    }
+}
+
+/// Keep a stopped stone on the ice for later, replacing the oldest.
+pub fn leave_stone(mut g: Game, c: Course) {
+    let slot = 2 + g.throws % 34
+    let s = g.stones[0]
+    if s.mode == GONE || g.trial > 0 || g.matched > 0 || g.finale == 1 || near_gate(s.y) { return }
+    s.mode = RESTING
+    s.lock = 0.0
+    if g.stats.old >= 3.0 {
+        let l = lane(c, s.y)
+        s.x = l.x + bound(s.x - l.x, -l.w * 0.5, l.w * 0.5)
+    }
+    g.stones[slot] = s
+    g.stones[0].mode = GONE
+}
+
+/// Which painted ring the stone stopped in: 4 is the button, 0 a miss.
+pub fn ring_of(g: Game, s: Stone) -> u64 {
+    if g.house_r <= 0.0 { return 0 }
+    let d = mag(s.x - g.house_x, s.y - g.house_y) / g.house_r
+    if d < 0.16 { return 4 }
+    if d < 0.40 { return 3 }
+    if d < 0.70 { return 2 }
+    if d < 1.0 { return 1 }
+    0
+}
+
+pub fn finish(mut g: Game, mut c: Course) {
+    g.phase = SETTLED
+    g.since = 0.0
+    if g.matched > 0 { stop_in_match(mut g); return }
+    let s = g.stones[0]
+    g.last = s.y - g.start
+    g.ring = ring_of(g, s)
+    let extra: [f64; 5] = [0.0, 0.15, 0.35, 0.6, 1.0]
+    g.bonus = g.purse * extra[g.ring]
+    g.purse += g.bonus
+    if g.crew[FOLK_POST].here == 1 {
+        if has(g, UP_REGISTERED) { g.purse *= 1.0 + 0.02 * lower((g.last / 100.0).floor(), 30.0) }
+        if has(g, UP_ROUNDS) { g.purse *= 1.0 + 0.01 * lower(g.called.to_f64(), 60.0) }
+    }
+    if g.supper == 1 { g.purse *= 3.0 }
+    g.last_purse = g.purse
+    if g.trial > 0 {
+        judge(mut g)
+        emit(mut g, EV_STOP, s.x, s.y, g.purse, 0)
+        return
+    }
+    g.herring += g.purse
+    g.earned += g.purse
+    g.winter_earned += g.purse
+    g.rate = mix(g.rate, g.purse / upper(8.0, g.clock_of_throw()), if g.rate == 0.0 { 1.0 } else { 0.35 })
+    if g.purse > g.best_purse { g.best_purse = g.purse }
+    if g.longest > g.best_chain { g.best_chain = g.longest }
+    let record = g.last > g.best
+    if record { g.best = g.last }
+    if s.y > g.far { g.far = s.y }
+    if s.y > g.winter_far {
+        // The longest run of the winter is the one that wears the groove.
+        let from = (g.start / 8.0).to_u64()
+        let to = lower(1399.0, s.y / 8.0).to_u64()
+        for i in from..to + 1 { c.trace[i] = g.trail[i] }
+        g.winter_far = s.y
+    }
+    emit(mut g, EV_STOP, s.x, s.y, g.purse, if record { 1 } else { 0 })
+    favour_stop(mut g)
+    story(mut g)
+}
+
+pub fn Game.clock_of_throw(g: Game) -> f64 { 6.0 + g.beat }
+
+/// The rest of what can happen to a stone under way.
+pub fn happenings(mut g: Game, c: Course, before: f64, dt: f64) {
+    let st = g.stats
+    let s = g.stones[0]
+    let v = mag(s.vx, s.vy)
+    g.untouched += dt
+    if g.swan == 1 { g.sung += dt }
+    g.beat += dt
+    favour_step(mut g, dt)
+    // Distance pays as it goes.
+    let gone = s.y - before
+    g.fresh = fresh_at(g, s.y, g.launch)
+    if gone > 0.0 { g.purse += gone / 6.0 * act_pay(s.y) * st.purse * (if st.silence > 0.0 && g.untouched > 4.0 { 3.0 } else { 1.0 }) }
+    let mark = (s.y / 8.0).to_u64()
+    if mark < 1400 { g.trail[mark] = (s.x - lane(c, s.y).x).to_f32() }
+    if st.great > 0.0 && (s.y / 250.0).floor() > (before / 250.0).floor() {
+        let pay = g.purse * st.great
+        g.purse += pay
+        emit(mut g, EV_GREAT, s.x, s.y, pay, 0)
+    }
+    // Wind comes in long breaths, harder out in the open.
+    let blow = (g.clock * 0.42 + s.y * 0.003).sin() * 0.8 + 0.25 * (g.clock * 1.3).sin()
+    g.wind = if st.wind > 0.0 { 0.75 + 0.25 * blow } else { bound(blow, 0.0, 1.0) * (if s.y > NARROWS { 1.0 } else { 0.6 }) }
+    if st.sail > 0.0 && v < g.launch { s.vy += lift_of(g, s, st.sail * g.wind * 0.045 * dt) }
+    if g.chain > 0 && g.crew[FOLK_PIP].here == 1 && has(g, UP_TWIN_TRAIN) { s.vy += lift_of(g, s, 0.035 * dt) }
+    if g.avalanche > 0.0 {
+        g.avalanche -= dt
+        s.vy += lift_of(g, s, 0.24 * dt)
+    }
+    g.smoked -= dt
+    if g.gust > 0.0 {
+        g.gust -= dt
+        s.vy += lift_of(g, s, 0.07 * dt)
+    }
+    // The Drumstone's beat.
+    if s.kind == STONE_DRUM && (g.since / 0.62).floor() > ((g.since - dt) / 0.62).floor() {
+        s.vy += lift_of(g, s, 0.008 + 0.0004 * lower(st.crowd, 60.0))
+        emit(mut g, EV_BEAT, s.x, s.y, 1.0, 0)
+    }
+    // A cheese is followed about.
+    if s.kind == STONE_CHEESE && (g.since / 4.5).floor() > ((g.since - dt) / 4.5).floor() && s.z <= 0.0 {
+        s.vy += lift_of(g, s, 0.10)
+        g.stones[0] = s
+        score(mut g, SEAL, s.x, s.y - 1.4, worth(g, SEAL) * 0.5)
+        s = g.stones[0]
+    }
+    if s.z <= 0.0 && g.lift < 0.0 && g.finale == 0 {
+        let dying = upper(1.6, g.launch * 0.11)
+        if g.pushes > 0 && v < dying && g.since > 1.0 {
+            g.pushes -= 1
+            s.vy += g.launch * st.push
+            emit(mut g, EV_PUSH, s.x, s.y, s.vy, 0)
+        }
+        if st.swan > 0.0 && g.swan == 0 && !posting(g) && v < 3.4 && g.since > 2.0 {
+            g.swan = 1
+            emit(mut g, EV_SWAN, s.x, s.y, v, 0)
+        }
+        if g.relays > 0 && v < 0.5 && g.since > 2.0 {
+            g.relays -= 1
+            s.mode = MOVING
+            s.vy = g.launch * 0.65
+            emit(mut g, EV_RELAY, s.x, s.y, s.vy, 0)
+        }
+    }
+    g.stones[0] = s
+    // Breath for shouting comes back as you run.
+    g.calling = upper(0.0, g.calling - dt)
+    if g.calling <= 0.0 { g.breath = lower(1.0, g.breath + st.ready * dt) }
+}
+
+/// Doors between the parts of the fjord.
+pub fn gates(mut g: Game, c: Course) {
+    let s = g.stones[0]
+    if g.gates == 0 && s.y > NARROWS - 1.2 && s.y < NARROWS + 4.0 && (g.winter > 0 || g.finale == 1) {
+        // The Herring Boom. Every knock loosens it, a hard one more than a soft
+        // one, and when it goes it goes for good.
+        g.battered += upper(3.0, s.vy)
+        if s.vy > 14.0 || g.battered >= BOOM_HOLDS || g.finale == 1 {
+            g.gates = 1
+            s.vy *= 0.8
+            g.stones[0] = s
+            emit(mut g, EV_GATE, s.x, s.y, s.vy, 1)
+            score(mut g, BARREL, s.x, s.y, 60.0)
+            return
+        }
+        s.y = NARROWS - 1.3
+        s.vy = 0.0
+        s.vx = 0.0
+        s.mode = RESTING
+        g.stones[0] = s
+        emit(mut g, EV_GATE, s.x, s.y, g.battered / BOOM_HOLDS, 0)
+        return
+    }
+    let edge = edge_of(g)
+    if g.finale == 0 && g.trial == 0 && s.y >= edge {
+        // As far as it holds this year. Touching the edge is worth something.
+        s.y = edge
+        s.vx = 0.0
+        s.vy = 0.0
+        s.mode = RESTING
+        g.stones[0] = s
+        g.edge = 1
+        let pay = g.purse * 0.5
+        g.purse += pay
+        emit(mut g, EV_GATE, s.x, s.y, pay, 2)
+        return
+    }
+    // The Herring Crane swings the stone up to the ice cap.
+    if s.y > GLACIER - 8.0 && s.y < GLACIER + 1.0 && g.lift < 0.0 {
+        g.lift = 0.0
+        g.lift_from = upper(12.0, s.vy)
+        emit(mut g, EV_LIFT, s.x, s.y, s.vy, 0)
+    }
+}
+
+pub const LIFT_TIME: f64 = 3.4
+pub fn ride_crane(mut g: Game, c: Course, dt: f64) {
+    g.lift += dt
+    let s = g.stones[0]
+    let u = bound(g.lift / LIFT_TIME, 0.0, 1.0)
+    // Up the face of the wall first, then over the brow and down.
+    s.y = GLACIER - 8.0 + 24.0 * ease(u, 0.66, 1.0)
+    let l = lane(c, s.y)
+    s.x = toward(s.x, l.x, 3.0, dt)
+    let up = (SUMMIT + 16.0) * ease(u, 0.0, 0.70) - 16.0 * ease(u, 0.82, 1.0)
+    s.z = upper(0.0, up - l.h)
+    s.vx = 0.0
+    s.vy = 12.0
+    g.purse += 8.0 * g.stats.purse * dt
+    if u >= 1.0 {
+        s.z = 0.0
+        s.vy = upper(g.lift_from, g.launch * 0.45)
+        g.lift = -1.0
+        emit(mut g, EV_LAND, s.x, s.y, 1.2, 0)
+    }
+    g.stones[0] = s
+}
+
+pub fn tick(mut g: Game, mut ice: Ice, mut c: Course, dt: f64) {
+    g.clock += dt
+    g.since += dt
+    if g.pad.auto > 0 { pilot(mut g, c, dt) }
+    if g.phase == WATCH { watch(mut g, mut ice, mut c, dt); return }
+    if g.phase == DELIVERY {
+        g.beat = 0.0
+        deliver(mut g, c, dt)
+    }
+    if g.phase != SLIDING { return }
+    if g.lift >= 0.0 {
+        ride_crane(mut g, c, dt)
+        return
+    }
+    let before = g.stones[0].y
+    sweep(mut g, mut ice, mut c, dt)
+    g.others = 1
+    crew_step(mut g, mut ice, mut c, dt)
+    g.others = 0
+    for i in 0..STONES {
+        if g.stones[i].mode == MOVING { roll_stone(mut g, mut ice, mut c, i, dt) }
+    }
+    knock_all(mut g)
+    if g.matched > 0 { in_match(mut g, mut c, dt); return }
+    g.others = 1
+    burn_fuses(mut g, mut c, g.stones[0].y)
+    g.others = 0
+    happenings(mut g, c, before, dt)
+    light_road(mut g, c, before)
+    g.others = 1
+    pass_works(mut g, mut c, before)
+    g.others = 0
+    gates(mut g, c)
+    old_stone(mut g, mut ice, c, dt)
+    if g.chain > 0 {
+        g.chain_time -= dt
+        if g.chain_time <= 0.0 {
+            emit(mut g, EV_CHAIN_END, 0.0, 0.0, g.chain.to_f64(), 0)
+            g.chain = 0
+        }
+    }
+    // The end of the ice.
+    if g.stones[0].y > OVER_SKERRY - 2.0 && g.finale == 0 {
+        g.stones[0].y = OVER_SKERRY - 2.0
+        g.stones[0].mode = RESTING
+    }
+    if g.stones[0].mode == RESTING && g.phase == SLIDING { finish(mut g, mut c) }
+}

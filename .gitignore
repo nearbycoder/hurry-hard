@@ -1,0 +1,8 @@
+.work/
+node_modules/
+BRIEF.md
+DESIGN-MESSAGE.md
+NOTES.md
+.DS_Store
+art/
+docs/play/dev.html

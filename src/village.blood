@@ -1,0 +1,236 @@
+namespace sim
+
+// Buying, knitting, and what is kept when the ice goes out.
+@repr(C) @derive(Copy)
+pub struct Offer {
+    cost: f64 = 0.0
+    owned: u64 = 0
+    most: u64 = 1
+    // 0 hidden, 1 not yet, 2 for sale, 3 affordable, 4 finished, 5 yours for
+    // nothing if you give up its rival.
+    state: u64 = 0
+}
+
+@repr(C)
+pub struct Shop {
+    shop: [Offer; 96] = [Offer {}; 96]
+    chart: [Offer; 32] = [Offer {}; 32]
+    stones: [u64; 16] = [0; 16]
+    heads: [u64; 16] = [0; 16]
+    rules: [u64; 8] = [0; 8]
+    due: u64 = 0
+    can_thaw: u64 = 0
+    can_creed: u64 = 0
+    can_finish: u64 = 0
+    can_match: u64 = 0
+    // Favours asked for, how much of each, and whether they are on offer yet.
+    asks: [u64; 4] = [0; 4]
+    ask_goal: [f64; 4] = [0.0; 4]
+    asking: u64 = 0
+    thanked: u64 = 0
+    match_far: f64 = 0.0
+    goodwill: u64 = 0
+    // Rosettes: trick shots on offer, how many are won, and how many Over
+    // Skerry want to see before they will play again.
+    trials: [u64; 16] = [0; 16]
+    rosettes: u64 = 0
+    rosettes_due: u64 = 0
+    // The last winter: lamps lit on the road, and the hack to light the next from.
+    lamps: u64 = 0
+    lamp_camp: u64 = 0
+    road: u64 = 0
+    // 0 not yet, 1 too dear, 2 can be built, 3 built.
+    works: [u64; 5] = [0; 5]
+    edge: f64 = 0.0
+    camps: u64 = 1
+    income: f64 = 0.0
+    people: f64 = 1.0
+    launch: f64 = 0.0
+    // Metres and winters still needed for the next thing in each tab.
+    next_reach: [f64; 8] = [0.0; 8]
+}
+
+pub const PRACTICE_RISE: f64 = 7.0
+/// How dear practice is this winter. It follows how far out the village has
+/// been, not how many winters have passed, so trying again is never harder.
+pub fn rise_at(far: f64) -> u64 {
+    let n: u64 = 0
+    for i in 0..7u64 { if far >= ice_edge(i) - 90.0 { n += 1 } }
+    n
+}
+pub fn cost_of(g: Game, id: u64) -> f64 {
+    let d = deal(id)
+    let c = d.cost * times(d.growth, g.ranks[id])
+    if d.most > 1 { c *= times(PRACTICE_RISE, g.rise) }
+    if knows(g, KNIT_WHOLESALE) { c *= 0.8 }
+    if d.creed > 0 && knows(g, KNIT_TRUE_BELIEVER) { c *= 0.5 }
+    c.floor()
+}
+
+pub fn unlocked(g: Game, id: u64) -> bool {
+    let d = deal(id)
+    if g.far < d.reach || g.winter < d.winter { return false }
+    if d.creed > 0 && d.creed != g.creed { return false }
+    d.after == 0 || held(g, d.after - 1)
+}
+
+/// Bought, or its rival was: either one leads on to the next.
+pub fn held(g: Game, id: u64) -> bool {
+    let r = deal(id).rival
+    g.ranks[id] > 0 || (r > 0 && g.ranks[r - 1] > 0)
+}
+
+pub fn offer(g: Game, id: u64) -> Offer {
+    let d = deal(id)
+    let o = Offer { cost: cost_of(g, id), owned: g.ranks[id], most: d.most }
+    if d.creed > 0 && d.creed != g.creed { return o }
+    if g.ranks[id] >= d.most { o.state = 4 }
+    else if held(g, id) && d.rival > 0 { o.state = 5 }
+    else if unlocked(g, id) { o.state = if g.herring >= o.cost { 3 } else { 2 } }
+    // Show the next thing before it can be had, but not the whole catalogue.
+    else if g.winter >= d.winter && g.far >= d.reach * 0.5 { o.state = 1 }
+    o
+}
+
+pub fn buy(mut g: Game, id: u64) -> bool {
+    if id >= UPS || g.trial > 0 || g.matched > 0 { return false }
+    let o = offer(g, id)
+    // Swapping one side of an either/or for the other is free, between throws.
+    if o.state == 5 && g.phase != SLIDING && g.phase != DELIVERY {
+        g.ranks[deal(id).rival - 1] = 0
+        g.ranks[id] = 1
+        g.stats = figure(g)
+        return true
+    }
+    if o.state != 3 { return false }
+    g.herring -= o.cost
+    g.ranks[id] += 1
+    if deal(id).creed > 0 { g.spent += o.cost }
+    g.stats = figure(g)
+    for i in 0..FOLK_KINDS { if g.crew[i].here == 0 && hired(g, i) == 1 { g.crew[i] = Mate { here: 1, x: 2.0, y: 1.0, t: 0.0 } } }
+    true
+}
+
+pub fn knit_state(g: Game, id: u64) -> u64 {
+    let k = knit(id)
+    if g.knits[id] > 0 { return 4 }
+    let open = k.a == 0
+    if k.a > 0 && g.knits[k.a - 1] > 0 { open = true }
+    if k.b > 0 && g.knits[k.b - 1] > 0 { open = true }
+    if k.c > 0 && g.knits[k.c - 1] > 0 { open = true }
+    if !open { return 1 }
+    if g.stitches >= k.cost { 3 } else { 2 }
+}
+
+/// What the winter was worth in stitches.
+pub fn stitches_due(g: Game) -> u64 {
+    if g.winter_throws < 6 || g.winter_far < 350.0 { return 0 }
+    let far = 1.0 + ((g.winter_far / 330.0).ln() * 0.72).exp()
+    let rich = (1.0 + g.winter_earned / 900.0).ln() * 0.45
+    let kind: f64 = if g.rule == RULE_PLAIN { 1.0 } else { 1.2 }
+    if knows(g, KNIT_RULE_BOOK) { kind += 0.15 }
+    ((far + rich) * kind).floor().to_u64()
+}
+
+pub fn can_thaw(g: Game) -> bool { stitches_due(g) >= 2 && g.trial == 0 && g.finale == 0 && g.matched == 0 && (g.phase == READY || g.phase == SETTLED) }
+
+/// The winters on offer at the next thaw. Always different, never the same twice running.
+pub fn rule_offer(g: Game, i: u64) -> u64 {
+    let n: u64 = if knows(g, KNIT_RULE_BOOK) { 5 } else { 3 }
+    if i >= n { return 99 }
+    if i == 0 { return RULE_PLAIN }
+    let order: [u64; 7] = [RULE_BELLS, RULE_SEALS, RULE_SKITTLES, RULE_BLACK, RULE_CROOKED, RULE_BROKEN, RULE_MEMORY]
+    order[(g.winter * 2 + i - 1) % 7]
+}
+
+pub fn thaw(mut g: Game, mut c: Course, rule: u64) -> bool {
+    if !can_thaw(g) { return false }
+    let fits = false
+    for i in 0..5u64 { if rule_offer(g, i) == rule { fits = true } }
+    if !fits { return false }
+    g.stitches += stitches_due(g)
+    g.winter += 1
+    g.thanks = 0
+    g.favour = 0
+    g.missed = [0; 3]
+    g.rule = rule
+    g.rise = rise_at(g.far)
+    for i in 0..UPS {
+        // What the village has learned it keeps. What it has practised wears off.
+        if deal(i).most == 1 { continue }
+        g.ranks[i] = if knows(g, KNIT_OLD_HANDS) { g.ranks[i] / 3 } else { 0 }
+    }
+    g.herring = if knows(g, KNIT_NEST_EGG) { 250.0 * times(3.0, g.winter) } else { 0.0 }
+    g.winter_earned = 0.0
+    g.winter_throws = 0
+    g.winter_far = 0.0
+    g.last = 0.0
+    g.rate = 0.0
+    g.seed = 1 + (g.seed * 48271 + 11) % 2147483646
+    let old: [f64; 34] = [0.0; 34]
+    for i in 0..34u64 { old[i] = g.stones[i + 2].x - lane(c, g.stones[i + 2].y).x }
+    freeze(mut c, g.seed, g.rule, mods_of(g))
+    for i in 0..34u64 {
+        if knows(g, KNIT_FROZEN_IN) || rule == RULE_MEMORY { g.stones[i + 2].x = lane(c, g.stones[i + 2].y).x + old[i] }
+        else { g.stones[i + 2].mode = GONE }
+    }
+    if knows(g, KNIT_SECOND_NATURE) { g.winter_far = c.worn } else { for i in 0..1400u64 { c.trace[i] = 0.0 } }
+    true
+}
+
+pub fn choose_creed(mut g: Game, creed: u64) -> bool {
+    if creed > VILLAGE || g.winter < 1 || g.phase != READY || g.trial > 0 || g.matched > 0 { return false }
+    // Changing your mind costs nothing: everything spent comes back.
+    for i in 0..UPS { if deal(i).creed > 0 { g.ranks[i] = 0 } }
+    g.herring += g.spent
+    g.spent = 0.0
+    g.creed = creed
+    if !stone_open(g, g.stone) { g.stone = STONE_FAITHFUL }
+    if !head_open(g, g.head) { g.head = HEAD_STRAW }
+    g.stats = figure(g)
+    true
+}
+
+pub fn unravel(mut g: Game) {
+    for i in 0..KNITS {
+        if g.knits[i] > 0 { g.stitches += knit(i).cost }
+        g.knits[i] = 0
+    }
+    g.worn_stitches = 0
+    if !stone_open(g, g.stone) { g.stone = STONE_FAITHFUL }
+    if !head_open(g, g.head) { g.head = HEAD_STRAW }
+    g.stats = figure(g)
+}
+
+pub fn creed_depth(g: Game) -> u64 {
+    let n: u64 = 0
+    for i in 0..UPS { if deal(i).creed > 0 && g.ranks[i] > 0 { n += 1 } }
+    n
+}
+pub fn devoted(g: Game, creed: u64) -> bool { g.creed == creed && (creed_depth(g) >= 3 || knows(g, KNIT_TRUE_BELIEVER)) }
+
+pub fn stone_open(g: Game, id: u64) -> bool {
+    if id == STONE_FAITHFUL { return true }
+    if id == STONE_SKIPPER || id == STONE_KETTLE { return knows(g, KNIT_STONE_SHED) }
+    if id == STONE_SPLITTER { return knows(g, KNIT_SPLIT_GRAIN) }
+    if id == STONE_CHEESE { return knows(g, KNIT_CHEESE_ROOM) }
+    if id == STONE_SAIL { return knows(g, KNIT_SAIL_LOFT) }
+    if id == STONE_AILSA { return devoted(g, GLIDE) }
+    if id == STONE_ANVIL { return devoted(g, CARNAGE) }
+    if id == STONE_DRUM { return devoted(g, VILLAGE) }
+    false
+}
+pub fn head_open(g: Game, id: u64) -> bool {
+    if id == HEAD_STRAW { return true }
+    if id < HEAD_SILK { return knows(g, KNIT_TIDY_SHED) }
+    if id == HEAD_SILK { return devoted(g, GLIDE) }
+    if id == HEAD_FLAIL { return devoted(g, CARNAGE) }
+    if id == HEAD_BANNER { return devoted(g, VILLAGE) }
+    false
+}
+
+/// Herring a second from people practising while nobody is watching.
+pub fn income(g: Game) -> f64 {
+    if crew_size(g) < 2 && g.ranks[UP_GRAN] == 0 { return 0.0 }
+    g.rate * g.stats.idle * (4.0 + crew_size(g).to_f64())
+}

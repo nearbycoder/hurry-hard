@@ -1,0 +1,448 @@
+namespace sim
+
+// Everything the village sells for herring, and everything Gran will knit for
+// stitches. The doc comment above each id is what the player reads.
+@derive(Copy)
+pub struct Deal {
+    tab: u64 = 0
+    creed: u64 = 0
+    cost: f64 = 0.0
+    growth: f64 = 1.0
+    most: u64 = 1
+    // Needs: metres reached, winters finished, and another upgrade (id + 1).
+    reach: f64 = 0.0
+    winter: u64 = 0
+    after: u64 = 0
+    // The other half of an either/or (id + 1). Having one shuts out the other.
+    rival: u64 = 0
+}
+
+pub const UPS: u64 = 88
+pub const KNITS: u64 = 26
+
+/// Long Slide | Una leaves the hack faster. Every rank adds 6% to delivery pace.
+pub const UP_LONG_SLIDE: u64 = 0
+/// Waxed Mittens | The clean-release mark is twice as wide, and a clean release leaves 15% faster.
+pub const UP_MITTENS: u64 = 1
+/// Gran's Good Eye | The aiming line reaches three times as far and bends with the turn.
+pub const UP_GOOD_EYE: u64 = 2
+/// Turned Handle | Put a turn on the stone. A turning stone keeps its pace 12% longer.
+pub const UP_HANDLE: u64 = 3
+/// Running Start | Una takes a proper run at the hack. A fifth more pace.
+pub const UP_RUN_UP: u64 = 4
+/// Second Push | Once a throw, when the stone is dying, Una puts her shoulder to it.
+pub const UP_SECOND_PUSH: u64 = 5
+/// Whole Shoulder | The push is two thirds stronger, and she gets two of them.
+pub const UP_SHOULDER: u64 = 6
+/// Goat-Drawn Hack | Bailiff tows the stone out of the hack. A quarter more pace, no dignity.
+pub const UP_GOAT_SLEDGE: u64 = 7
+/// Double Delivery | Two stones at once. The second runs in the wake of the first and scores for itself.
+pub const UP_DOUBLE: u64 = 8
+/// Polished Band | The running band is polished again. Each rank takes 4% off the friction.
+pub const UP_POLISH: u64 = 9
+/// Ring On | Every bell the stone rings gives back a little pace.
+pub const UP_RING_ON: u64 = 10
+/// Steel Runners | Frost and slush lose two thirds of their grip on the stone.
+pub const UP_RUNNERS: u64 = 11
+/// Crack Springs | The stone clears cracks at any pace, flies further and lands running.
+pub const UP_SPRINGS: u64 = 12
+/// Warm Heart | A hot coal in the handle. The stone melts a little of its own film.
+pub const UP_WARM_HEART: u64 = 13
+/// Second Wind | At every fifth link of a chain the stone surges.
+pub const UP_SECOND_WIND: u64 = 14
+/// Hard Edge | Light things no longer slow the stone, and they fly on to hit whatever is behind them.
+pub const UP_HARD_EDGE: u64 = 15
+/// Echo | Stones you strike run on harder, hit things for you and pay two and a half times as much.
+pub const UP_ECHO: u64 = 16
+/// Fresh Bristles | The broom melts ice faster. 12% more for each rank.
+pub const UP_BRISTLES: u64 = 17
+/// Long Handle | The broom reaches further to each side and lays its film well ahead.
+pub const UP_LONG_HANDLE: u64 = 18
+/// Twelve More Straws | Half as much width again to every stroke, and a little more melt.
+pub const UP_MORE_STRAW: u64 = 19
+/// Proper Porridge | Twice the breath for hard scrubbing.
+pub const UP_PORRIDGE: u64 = 20
+/// In the Groove | Keep a steady rhythm and the broom starts to steam: up to three quarters more melt.
+pub const UP_GROOVE: u64 = 21
+/// Pinch of Salt | What you sweep stays wet three times as long, and a little slicker.
+pub const UP_SALT: u64 = 22
+/// Firm Wrist | The stone answers the broom 30% more sharply and straightens up when told. Glancing off a bank costs it half as much.
+pub const UP_FIRM_WRIST: u64 = 23
+/// Ice Scraper | The broom turns frost and slush into plain ice as it goes.
+pub const UP_SCRAPER: u64 = 24
+/// Kettle Water | In full groove the film runs hot: the stone barely curls and barely slows.
+pub const UP_KETTLE_WATER: u64 = 25
+/// Gran Effie | Joins the crew. Sweeps dead ahead, slow and wide, and never tires.
+pub const UP_GRAN: u64 = 26
+/// Pip and Dot | Join the crew. They sweep in all directions and ring any bell you miss.
+pub const UP_TWINS: u64 = 27
+/// The Vicar | Joins the crew. Once a throw, when all seems lost, he intervenes.
+pub const UP_VICAR: u64 = 28
+/// Bailiff the Goat | Joins the crew. Butts the stone up the fjord whenever it annoys him.
+pub const UP_BAILIFF: u64 = 29
+/// Big Anders | Joins the crew. Clears huts, drifts and snowmen out of the way by walking into them.
+pub const UP_ANDERS: u64 = 30
+/// The Postmistress | Joins the crew. Runs far ahead with the mail, and word of you. Every purse grows by a quarter.
+pub const UP_POSTMISTRESS: u64 = 31
+/// Olaf and his Squeezebox | Joins the crew. Plays while he sweeps, so the groove never fades.
+pub const UP_OLAF: u64 = 32
+/// Tuesday Practice | The whole crew sweeps harder. 16% more for each rank.
+pub const UP_PRACTICE: u64 = 33
+/// Shepherd's Whistle | "Hurry hard!" is ready again in half the time.
+pub const UP_WHISTLE: u64 = 34
+/// Hot Flasks | "Hurry hard!" lasts twice as long.
+pub const UP_FLASKS: u64 = 35
+/// The Drill Book | Teaches the crew to hold a formation: Vee, Line, Fan or Wall.
+pub const UP_DRILL_BOOK: u64 = 36
+/// Sunday Best | Six more villagers turn out to sweep with every rank.
+pub const UP_SUNDAY_BEST: u64 = 37
+/// Herring Market | Every purse fetches 25% more for each rank.
+pub const UP_MARKET: u64 = 38
+/// Louder Bells | Bells pay two and a half times as much.
+pub const UP_LOUD_BELLS: u64 = 39
+/// Tally Board | Every link in a chain is worth 20% more than the last, up from 12%.
+pub const UP_TALLY: u64 = 40
+/// Held Breath | Chains wait half as long again for the next link.
+pub const UP_LONG_BREATHS: u64 = 41
+/// Painted House | The village paints rings where it thinks the stone will stop. Stop in them for a bonus.
+pub const UP_PAINTED_HOUSE: u64 = 42
+/// Leave It Lie | Old stones pay three times as much, and the children push them back into good places.
+pub const UP_LEAVE_IT: u64 = 43
+/// Worn Line | Your longest throw wears a groove in the ice. Follow it and the stone runs easier.
+pub const UP_WORN_LINE: u64 = 44
+/// Lamplighter | Lanterns you free stay lit all winter and pay again each time you pass.
+pub const UP_LAMPLIGHTER: u64 = 45
+/// Fish for the Seals | Seals shove twice as hard, pay four times as much and look almost pleased.
+pub const UP_SEAL_FISH: u64 = 46
+/// Joiner's Ramps | More ramps on the ice, and every metre in the air pays.
+pub const UP_RAMPS: u64 = 47
+/// Borrowed Bedsheet | A sail for the stone. It fills whenever the wind is behind you.
+pub const UP_BEDSHEET: u64 = 48
+/// Great Bells | A great bell every 250 metres. Passing one pays a tenth of the purse so far.
+pub const UP_GREAT_BELLS: u64 = 49
+/// Quiet Ice | Glide. While the stone touches nothing, it steadily loses its friction.
+pub const UP_QUIET_ICE: u64 = 50
+/// Feather Strokes | Glide. Slow, even sweeping counts as hard sweeping and takes a third of the breath.
+pub const UP_FEATHER: u64 = 51
+/// Glass Road | Glide. Swept ice is slicker than water has any right to be, and stays so after it freezes.
+pub const UP_GLASS_ROAD: u64 = 52
+/// Line Sense | Glide. A perfect line glows on the ice. On it, a third less friction.
+pub const UP_LINE_SENSE: u64 = 53
+/// Bottomless Lungs | Glide. Breath never runs out.
+pub const UP_BOTTOMLESS: u64 = 54
+/// Swan Song | Glide. A dying stone finds a second, slower life.
+pub const UP_SWAN: u64 = 55
+/// Silence | Glide. Distance pays triple whenever the stone has touched nothing for four seconds.
+pub const UP_SILENCE: u64 = 56
+/// Mirror Ice | Glide. Whole reaches of the fjord freeze black.
+pub const UP_MIRROR_ICE: u64 = 57
+/// Momentum | Carnage. Everything the stone hits makes it faster.
+pub const UP_MOMENTUM: u64 = 58
+/// Powder Snow | Carnage. Things burst, and the pieces set off their neighbours.
+pub const UP_POWDER: u64 = 59
+/// Wrecking Season | Carnage. Huts and drifts no longer stop the stone. They stop existing.
+pub const UP_WRECKER: u64 = 60
+/// Pinball | Carnage. Snowbanks throw the stone back faster than it came.
+pub const UP_PINBALL: u64 = 61
+/// Rebuilding | Carnage. The children build snowmen twice as fast as you can flatten them.
+pub const UP_REBUILD: u64 = 62
+/// Chips off the Block | Carnage. Every eighth link knocks a spare stone loose to run beside you.
+pub const UP_CHIPS: u64 = 63
+/// Bounty | Carnage. Chain bonuses count double.
+pub const UP_BOUNTY: u64 = 64
+/// Avalanche | Carnage. A chain of twelve brings the mountain down behind you.
+pub const UP_AVALANCHE: u64 = 65
+/// Work Song | Village. The crew sweeps in time with you: your groove is theirs.
+pub const UP_WORK_SONG: u64 = 66
+/// Errands | Village. The crew reaches out and rings, lights or topples whatever you miss.
+pub const UP_ERRANDS: u64 = 67
+/// Relay | Village. When the stone stops, everyone pushes it off again. Once.
+pub const UP_RELAY: u64 = 68
+/// Big Shout | Village. "Hurry hard!" shoves the stone as well.
+pub const UP_BIG_SHOUT: u64 = 69
+/// Endless Soup | Village. The crew works as though you were always shouting, and the stone runs a seventh easier for it.
+pub const UP_SOUP: u64 = 70
+/// Sunday School | Village. Twenty children, all with brooms.
+pub const UP_SUNDAY_SCHOOL: u64 = 71
+/// Many Hands | Village. Each person on the ice adds 1% to every purse.
+pub const UP_MANY_HANDS: u64 = 72
+/// Human Wall | Village. The crowd lines the banks and hands the stone back to the middle.
+pub const UP_HUMAN_WALL: u64 = 73
+/// Gran Takes Over | Whenever you lift your broom, Gran sweeps five times as hard. Steer, rest, steer.
+pub const UP_GRAN_REST: u64 = 74
+/// Elbows Together | Gran sweeps right beside your broom, in time with it. While you scrub, the stone loses a tenth less pace.
+pub const UP_GRAN_DUET: u64 = 75
+/// Double Dares | Pip and Dot run twice as far for a bell, twice as often, and every one they ring is two links.
+pub const UP_TWIN_DARES: u64 = 76
+/// Skate Train | Pip and Dot stop sweeping, hang on behind the stone and push for as long as a chain lasts.
+pub const UP_TWIN_TRAIN: u64 = 77
+/// Two Hymns | The Vicar intervenes twice in a throw instead of once.
+pub const UP_TWO_HYMNS: u64 = 78
+/// On Your Word | The Vicar waits for your first "Hurry hard!" and then heaves. The slower the stone, the bigger the heave: up to 80% of launch pace.
+pub const UP_ON_YOUR_WORD: u64 = 79
+/// Hungry Goat | Every link in a chain brings the next butt a second nearer.
+pub const UP_HUNGRY_GOAT: u64 = 80
+/// Bored Goat | The longer the stone touches nothing, the harder Bailiff butts it: three times as hard after ten seconds.
+pub const UP_BORED_GOAT: u64 = 81
+/// Overarm Anders | What Big Anders clears he throws up the ice. Each one sets off six more things.
+pub const UP_OVERARM: u64 = 82
+/// Broad Back | Big Anders walks in front and breaks the wind. Half the drag at high speed.
+pub const UP_BROAD_BACK: u64 = 83
+/// Registered Post | Every 100 metres of a throw adds 2% to its purse, up to 60%.
+pub const UP_REGISTERED: u64 = 84
+/// House to House | Every bell and lantern on a throw adds 1% to its purse, up to 60%.
+pub const UP_ROUNDS: u64 = 85
+/// Fast Polka | Olaf plays faster. Every link gives back a twelfth of a "Hurry hard!".
+pub const UP_POLKA: u64 = 86
+/// Slow Waltz | Olaf plays slower. While you hold the groove, the stone loses a seventh less pace.
+pub const UP_WALTZ: u64 = 87
+
+pub fn deal(id: u64) -> Deal {
+    if id == UP_LONG_SLIDE { return Deal { tab: 0, creed: 0, cost: 20.0, growth: 1.75, most: 20, reach: 0.0, winter: 0, after: 0, rival: 0 } }
+    if id == UP_MITTENS { return Deal { tab: 0, creed: 0, cost: 120.0, growth: 1.0, most: 1, reach: 100.0, winter: 0, after: 0, rival: 5 } }
+    if id == UP_GOOD_EYE { return Deal { tab: 0, creed: 0, cost: 90.0, growth: 1.0, most: 1, reach: 100.0, winter: 0, after: 0, rival: 0 } }
+    if id == UP_HANDLE { return Deal { tab: 0, creed: 0, cost: 180.0, growth: 1.0, most: 1, reach: 140.0, winter: 0, after: 3, rival: 0 } }
+    if id == UP_RUN_UP { return Deal { tab: 0, creed: 0, cost: 120.0, growth: 1.0, most: 1, reach: 100.0, winter: 0, after: 0, rival: 2 } }
+    if id == UP_SECOND_PUSH { return Deal { tab: 0, creed: 0, cost: 1800.0, growth: 1.0, most: 1, reach: 380.0, winter: 0, after: 5, rival: 0 } }
+    if id == UP_SHOULDER { return Deal { tab: 0, creed: 0, cost: 60000.0, growth: 1.0, most: 1, reach: 1200.0, winter: 2, after: 6, rival: 8 } }
+    if id == UP_GOAT_SLEDGE { return Deal { tab: 0, creed: 0, cost: 60000.0, growth: 1.0, most: 1, reach: 1200.0, winter: 2, after: 6, rival: 7 } }
+    if id == UP_DOUBLE { return Deal { tab: 0, creed: 0, cost: 484000.0, growth: 1.0, most: 1, reach: 3500.0, winter: 3, after: 7, rival: 0 } }
+    if id == UP_POLISH { return Deal { tab: 1, creed: 0, cost: 30.0, growth: 1.7, most: 15, reach: 40.0, winter: 0, after: 0, rival: 0 } }
+    if id == UP_RING_ON { return Deal { tab: 1, creed: 0, cost: 130.0, growth: 1.0, most: 1, reach: 120.0, winter: 0, after: 0, rival: 0 } }
+    if id == UP_RUNNERS { return Deal { tab: 1, creed: 0, cost: 1200.0, growth: 1.0, most: 1, reach: 420.0, winter: 0, after: 0, rival: 13 } }
+    if id == UP_SPRINGS { return Deal { tab: 1, creed: 0, cost: 1200.0, growth: 1.0, most: 1, reach: 420.0, winter: 0, after: 0, rival: 12 } }
+    if id == UP_WARM_HEART { return Deal { tab: 1, creed: 0, cost: 6500.0, growth: 1.0, most: 1, reach: 600.0, winter: 1, after: 0, rival: 15 } }
+    if id == UP_SECOND_WIND { return Deal { tab: 1, creed: 0, cost: 6500.0, growth: 1.0, most: 1, reach: 600.0, winter: 1, after: 0, rival: 14 } }
+    if id == UP_HARD_EDGE { return Deal { tab: 1, creed: 0, cost: 62000.0, growth: 1.0, most: 1, reach: 1300.0, winter: 2, after: 0, rival: 17 } }
+    if id == UP_ECHO { return Deal { tab: 1, creed: 0, cost: 62000.0, growth: 1.0, most: 1, reach: 1300.0, winter: 2, after: 0, rival: 16 } }
+    if id == UP_BRISTLES { return Deal { tab: 2, creed: 0, cost: 30.0, growth: 1.5, most: 20, reach: 30.0, winter: 0, after: 0, rival: 0 } }
+    if id == UP_LONG_HANDLE { return Deal { tab: 2, creed: 0, cost: 220.0, growth: 1.0, most: 1, reach: 130.0, winter: 0, after: 18, rival: 20 } }
+    if id == UP_MORE_STRAW { return Deal { tab: 2, creed: 0, cost: 220.0, growth: 1.0, most: 1, reach: 130.0, winter: 0, after: 18, rival: 19 } }
+    if id == UP_PORRIDGE { return Deal { tab: 2, creed: 0, cost: 700.0, growth: 1.0, most: 1, reach: 240.0, winter: 0, after: 0, rival: 22 } }
+    if id == UP_GROOVE { return Deal { tab: 2, creed: 0, cost: 700.0, growth: 1.0, most: 1, reach: 240.0, winter: 0, after: 0, rival: 21 } }
+    if id == UP_SALT { return Deal { tab: 2, creed: 0, cost: 2400.0, growth: 1.0, most: 1, reach: 420.0, winter: 0, after: 19, rival: 24 } }
+    if id == UP_FIRM_WRIST { return Deal { tab: 2, creed: 0, cost: 2400.0, growth: 1.0, most: 1, reach: 420.0, winter: 0, after: 19, rival: 23 } }
+    if id == UP_SCRAPER { return Deal { tab: 2, creed: 0, cost: 50000.0, growth: 1.0, most: 1, reach: 1000.0, winter: 2, after: 22, rival: 26 } }
+    if id == UP_KETTLE_WATER { return Deal { tab: 2, creed: 0, cost: 50000.0, growth: 1.0, most: 1, reach: 1000.0, winter: 2, after: 22, rival: 25 } }
+    if id == UP_GRAN { return Deal { tab: 3, creed: 0, cost: 55.0, growth: 1.0, most: 1, reach: 70.0, winter: 0, after: 0, rival: 0 } }
+    if id == UP_TWINS { return Deal { tab: 3, creed: 0, cost: 480.0, growth: 1.0, most: 1, reach: 240.0, winter: 0, after: 27, rival: 0 } }
+    if id == UP_VICAR { return Deal { tab: 3, creed: 0, cost: 3000.0, growth: 1.0, most: 1, reach: 450.0, winter: 1, after: 28, rival: 0 } }
+    if id == UP_BAILIFF { return Deal { tab: 3, creed: 0, cost: 8100.0, growth: 1.0, most: 1, reach: 700.0, winter: 1, after: 28, rival: 0 } }
+    if id == UP_ANDERS { return Deal { tab: 3, creed: 0, cost: 39600.0, growth: 1.0, most: 1, reach: 1200.0, winter: 2, after: 29, rival: 0 } }
+    if id == UP_POSTMISTRESS { return Deal { tab: 3, creed: 0, cost: 92400.0, growth: 1.0, most: 1, reach: 1800.0, winter: 2, after: 30, rival: 0 } }
+    if id == UP_OLAF { return Deal { tab: 3, creed: 0, cost: 220000.0, growth: 1.0, most: 1, reach: 2600.0, winter: 3, after: 31, rival: 0 } }
+    if id == UP_PRACTICE { return Deal { tab: 3, creed: 0, cost: 140.0, growth: 1.52, most: 20, reach: 90.0, winter: 0, after: 27, rival: 0 } }
+    if id == UP_WHISTLE { return Deal { tab: 3, creed: 0, cost: 1600.0, growth: 1.0, most: 1, reach: 330.0, winter: 0, after: 27, rival: 36 } }
+    if id == UP_FLASKS { return Deal { tab: 3, creed: 0, cost: 1600.0, growth: 1.0, most: 1, reach: 330.0, winter: 0, after: 27, rival: 35 } }
+    if id == UP_DRILL_BOOK { return Deal { tab: 3, creed: 0, cost: 10800.0, growth: 1.0, most: 1, reach: 800.0, winter: 1, after: 34, rival: 0 } }
+    if id == UP_SUNDAY_BEST { return Deal { tab: 3, creed: 0, cost: 12000.0, growth: 1.8, most: 10, reach: 1100.0, winter: 1, after: 29, rival: 0 } }
+    if id == UP_MARKET { return Deal { tab: 4, creed: 0, cost: 44.0, growth: 1.5, most: 25, reach: 60.0, winter: 0, after: 0, rival: 0 } }
+    if id == UP_LOUD_BELLS { return Deal { tab: 4, creed: 0, cost: 140.0, growth: 1.0, most: 1, reach: 90.0, winter: 0, after: 0, rival: 47 } }
+    if id == UP_TALLY { return Deal { tab: 4, creed: 0, cost: 420.0, growth: 1.0, most: 1, reach: 200.0, winter: 0, after: 0, rival: 42 } }
+    if id == UP_LONG_BREATHS { return Deal { tab: 4, creed: 0, cost: 420.0, growth: 1.0, most: 1, reach: 200.0, winter: 0, after: 0, rival: 41 } }
+    if id == UP_PAINTED_HOUSE { return Deal { tab: 4, creed: 0, cost: 320.0, growth: 1.0, most: 1, reach: 150.0, winter: 0, after: 0, rival: 44 } }
+    if id == UP_LEAVE_IT { return Deal { tab: 4, creed: 0, cost: 320.0, growth: 1.0, most: 1, reach: 150.0, winter: 0, after: 0, rival: 43 } }
+    if id == UP_WORN_LINE { return Deal { tab: 4, creed: 0, cost: 5200.0, growth: 1.0, most: 1, reach: 500.0, winter: 1, after: 0, rival: 46 } }
+    if id == UP_LAMPLIGHTER { return Deal { tab: 4, creed: 0, cost: 5200.0, growth: 1.0, most: 1, reach: 500.0, winter: 1, after: 0, rival: 45 } }
+    if id == UP_SEAL_FISH { return Deal { tab: 4, creed: 0, cost: 140.0, growth: 1.0, most: 1, reach: 90.0, winter: 0, after: 0, rival: 40 } }
+    if id == UP_RAMPS { return Deal { tab: 4, creed: 0, cost: 45000.0, growth: 1.0, most: 1, reach: 1000.0, winter: 2, after: 0, rival: 49 } }
+    if id == UP_BEDSHEET { return Deal { tab: 4, creed: 0, cost: 45000.0, growth: 1.0, most: 1, reach: 1000.0, winter: 2, after: 0, rival: 48 } }
+    if id == UP_GREAT_BELLS { return Deal { tab: 4, creed: 0, cost: 176000.0, growth: 1.0, most: 1, reach: 2400.0, winter: 3, after: 48, rival: 0 } }
+    if id == UP_QUIET_ICE { return Deal { tab: 5, creed: 1, cost: 1600.0, growth: 1.0, most: 1, reach: 0.0, winter: 1, after: 0, rival: 0 } }
+    if id == UP_FEATHER { return Deal { tab: 5, creed: 1, cost: 3500.0, growth: 1.0, most: 1, reach: 0.0, winter: 1, after: 0, rival: 0 } }
+    if id == UP_GLASS_ROAD { return Deal { tab: 5, creed: 1, cost: 9400.0, growth: 1.0, most: 1, reach: 0.0, winter: 1, after: 51, rival: 0 } }
+    if id == UP_LINE_SENSE { return Deal { tab: 5, creed: 1, cost: 33000.0, growth: 1.0, most: 1, reach: 0.0, winter: 2, after: 52, rival: 0 } }
+    if id == UP_BOTTOMLESS { return Deal { tab: 5, creed: 1, cost: 57200.0, growth: 1.0, most: 1, reach: 0.0, winter: 2, after: 52, rival: 0 } }
+    if id == UP_SWAN { return Deal { tab: 5, creed: 1, cost: 110000.0, growth: 1.0, most: 1, reach: 0.0, winter: 2, after: 53, rival: 0 } }
+    if id == UP_SILENCE { return Deal { tab: 5, creed: 1, cost: 209000.0, growth: 1.0, most: 1, reach: 0.0, winter: 3, after: 54, rival: 58 } }
+    if id == UP_MIRROR_ICE { return Deal { tab: 5, creed: 1, cost: 374000.0, growth: 1.0, most: 1, reach: 0.0, winter: 3, after: 56, rival: 57 } }
+    if id == UP_MOMENTUM { return Deal { tab: 6, creed: 2, cost: 1600.0, growth: 1.0, most: 1, reach: 0.0, winter: 1, after: 0, rival: 0 } }
+    if id == UP_POWDER { return Deal { tab: 6, creed: 2, cost: 3500.0, growth: 1.0, most: 1, reach: 0.0, winter: 1, after: 0, rival: 0 } }
+    if id == UP_WRECKER { return Deal { tab: 6, creed: 2, cost: 9400.0, growth: 1.0, most: 1, reach: 0.0, winter: 1, after: 59, rival: 0 } }
+    if id == UP_PINBALL { return Deal { tab: 6, creed: 2, cost: 33000.0, growth: 1.0, most: 1, reach: 0.0, winter: 2, after: 60, rival: 0 } }
+    if id == UP_REBUILD { return Deal { tab: 6, creed: 2, cost: 57200.0, growth: 1.0, most: 1, reach: 0.0, winter: 2, after: 60, rival: 0 } }
+    if id == UP_CHIPS { return Deal { tab: 6, creed: 2, cost: 110000.0, growth: 1.0, most: 1, reach: 0.0, winter: 2, after: 61, rival: 0 } }
+    if id == UP_BOUNTY { return Deal { tab: 6, creed: 2, cost: 209000.0, growth: 1.0, most: 1, reach: 0.0, winter: 3, after: 62, rival: 66 } }
+    if id == UP_AVALANCHE { return Deal { tab: 6, creed: 2, cost: 374000.0, growth: 1.0, most: 1, reach: 0.0, winter: 3, after: 64, rival: 65 } }
+    if id == UP_WORK_SONG { return Deal { tab: 7, creed: 3, cost: 1600.0, growth: 1.0, most: 1, reach: 0.0, winter: 1, after: 0, rival: 0 } }
+    if id == UP_ERRANDS { return Deal { tab: 7, creed: 3, cost: 3500.0, growth: 1.0, most: 1, reach: 0.0, winter: 1, after: 0, rival: 0 } }
+    if id == UP_RELAY { return Deal { tab: 7, creed: 3, cost: 9400.0, growth: 1.0, most: 1, reach: 0.0, winter: 1, after: 67, rival: 0 } }
+    if id == UP_BIG_SHOUT { return Deal { tab: 7, creed: 3, cost: 33000.0, growth: 1.0, most: 1, reach: 0.0, winter: 2, after: 68, rival: 0 } }
+    if id == UP_SOUP { return Deal { tab: 7, creed: 3, cost: 57200.0, growth: 1.0, most: 1, reach: 0.0, winter: 2, after: 67, rival: 0 } }
+    if id == UP_SUNDAY_SCHOOL { return Deal { tab: 7, creed: 3, cost: 110000.0, growth: 1.0, most: 1, reach: 0.0, winter: 2, after: 69, rival: 0 } }
+    if id == UP_MANY_HANDS { return Deal { tab: 7, creed: 3, cost: 209000.0, growth: 1.0, most: 1, reach: 0.0, winter: 3, after: 72, rival: 74 } }
+    if id == UP_HUMAN_WALL { return Deal { tab: 7, creed: 3, cost: 374000.0, growth: 1.0, most: 1, reach: 0.0, winter: 3, after: 70, rival: 73 } }
+    if id == UP_GRAN_REST { return Deal { tab: 3, creed: 0, cost: 2600.0, growth: 1.0, most: 1, reach: 520.0, winter: 1, after: 27, rival: 76 } }
+    if id == UP_GRAN_DUET { return Deal { tab: 3, creed: 0, cost: 2600.0, growth: 1.0, most: 1, reach: 520.0, winter: 1, after: 27, rival: 75 } }
+    if id == UP_TWIN_DARES { return Deal { tab: 3, creed: 0, cost: 9000.0, growth: 1.0, most: 1, reach: 850.0, winter: 1, after: 28, rival: 78 } }
+    if id == UP_TWIN_TRAIN { return Deal { tab: 3, creed: 0, cost: 9000.0, growth: 1.0, most: 1, reach: 850.0, winter: 1, after: 28, rival: 77 } }
+    if id == UP_TWO_HYMNS { return Deal { tab: 3, creed: 0, cost: 24000.0, growth: 1.0, most: 1, reach: 1100.0, winter: 2, after: 29, rival: 80 } }
+    if id == UP_ON_YOUR_WORD { return Deal { tab: 3, creed: 0, cost: 24000.0, growth: 1.0, most: 1, reach: 1100.0, winter: 2, after: 29, rival: 79 } }
+    if id == UP_HUNGRY_GOAT { return Deal { tab: 3, creed: 0, cost: 40000.0, growth: 1.0, most: 1, reach: 1500.0, winter: 2, after: 30, rival: 82 } }
+    if id == UP_BORED_GOAT { return Deal { tab: 3, creed: 0, cost: 40000.0, growth: 1.0, most: 1, reach: 1500.0, winter: 2, after: 30, rival: 81 } }
+    if id == UP_OVERARM { return Deal { tab: 3, creed: 0, cost: 110000.0, growth: 1.0, most: 1, reach: 2200.0, winter: 3, after: 31, rival: 84 } }
+    if id == UP_BROAD_BACK { return Deal { tab: 3, creed: 0, cost: 110000.0, growth: 1.0, most: 1, reach: 2200.0, winter: 3, after: 31, rival: 83 } }
+    if id == UP_REGISTERED { return Deal { tab: 3, creed: 0, cost: 180000.0, growth: 1.0, most: 1, reach: 2800.0, winter: 3, after: 32, rival: 86 } }
+    if id == UP_ROUNDS { return Deal { tab: 3, creed: 0, cost: 180000.0, growth: 1.0, most: 1, reach: 2800.0, winter: 3, after: 32, rival: 85 } }
+    if id == UP_POLKA { return Deal { tab: 3, creed: 0, cost: 420000.0, growth: 1.0, most: 1, reach: 3600.0, winter: 4, after: 33, rival: 88 } }
+    if id == UP_WALTZ { return Deal { tab: 3, creed: 0, cost: 420000.0, growth: 1.0, most: 1, reach: 3600.0, winter: 4, after: 33, rival: 87 } }
+    Deal {}
+}
+
+// The gansey. Each piece needs any one of the pieces it hangs from.
+@derive(Copy)
+pub struct Knit {
+    cost: u64 = 1
+    row: u64 = 0
+    col: u64 = 0
+    // Up to three parents, as id + 1.
+    a: u64 = 0
+    b: u64 = 0
+    c: u64 = 0
+}
+
+/// Cast On | Every purse is a quarter bigger, for good.
+pub const KNIT_CAST_ON: u64 = 0
+/// Strong Arms | Every throw leaves the hack 12% faster.
+pub const KNIT_STRONG_ARMS: u64 = 1
+/// Biscuit Tin | Each winter opens with herring already in the tin.
+pub const KNIT_NEST_EGG: u64 = 2
+/// Standing Invitation | The whole crew sweeps 40% harder, and turns up without being asked.
+pub const KNIT_INVITATION: u64 = 3
+/// Tidy Shed | Opens the broom rack: Hog Bristle, Barn Broom and Heather Besom.
+pub const KNIT_TIDY_SHED: u64 = 4
+/// Stone Shed | Two more stones: the Skipper hops, the Kettle melts.
+pub const KNIT_STONE_SHED: u64 = 5
+/// Old Hands | Keep a third of your practice and polish when the ice goes out.
+pub const KNIT_OLD_HANDS: u64 = 6
+/// Wholesale | Everything in the village costs a fifth less.
+pub const KNIT_WHOLESALE: u64 = 7
+/// Night Shift | The village keeps throwing while you rest. Pay while away doubles.
+pub const KNIT_NIGHT_SHIFT: u64 = 8
+/// Thick Socks | A third more breath, and it comes back twice as fast.
+pub const KNIT_THICK_SOCKS: u64 = 9
+/// Split Grain | A stone that breaks in three and is better for it.
+pub const KNIT_SPLIT_GRAIN: u64 = 10
+/// Fine Granite | A tenth less friction on every stone.
+pub const KNIT_FINE_GRANITE: u64 = 11
+/// Cheese Room | A stone that is a cheese. The seals have views on this.
+pub const KNIT_CHEESE_ROOM: u64 = 12
+/// Frozen In | Old stones survive the thaw and wait where they lay.
+pub const KNIT_FROZEN_IN: u64 = 13
+/// Long Nights | The village will throw for a whole day while you are away.
+pub const KNIT_LONG_NIGHTS: u64 = 14
+/// The Rule Book | Two more winters to choose from at every thaw, and all of them pay better.
+pub const KNIT_RULE_BOOK: u64 = 15
+/// Chorus | "Hurry hard!" is ready the moment the stone leaves the hack.
+pub const KNIT_CHORUS: u64 = 16
+/// Sail Loft | A stone with a mast. Wind finds it anywhere on the fjord.
+pub const KNIT_SAIL_LOFT: u64 = 17
+/// Golden Lanterns | Now and then a lantern burns gold and pays ten times over.
+pub const KNIT_GOLDEN_LANTERNS: u64 = 18
+/// Second Nature | The worn line survives the thaw, whatever shape the fjord takes.
+pub const KNIT_SECOND_NATURE: u64 = 19
+/// Fish Supper | Every fourth throw is for supper and pays triple.
+pub const KNIT_FISH_SUPPER: u64 = 20
+/// True Believer | Your creed costs half as much and its stone and broom come at once.
+pub const KNIT_TRUE_BELIEVER: u64 = 21
+/// Deep Winter | Every broom melts a third more ice.
+pub const KNIT_DEEP_WINTER: u64 = 22
+/// Following Wind | The wind is always at your back.
+pub const KNIT_FOLLOWING_WIND: u64 = 23
+/// Both Villages | Over Skerry turns out as well. Forty more sweepers, in the other colours.
+pub const KNIT_BOTH_VILLAGES: u64 = 24
+/// Cast Off | The gansey is finished. Every purse doubles.
+pub const KNIT_CAST_OFF: u64 = 25
+
+pub fn knit(id: u64) -> Knit {
+    if id == KNIT_CAST_ON { return Knit { cost: 1, row: 0, col: 3, a: 0, b: 0, c: 0 } }
+    if id == KNIT_STRONG_ARMS { return Knit { cost: 2, row: 1, col: 2, a: 1, b: 0, c: 0 } }
+    if id == KNIT_NEST_EGG { return Knit { cost: 2, row: 1, col: 4, a: 1, b: 0, c: 0 } }
+    if id == KNIT_INVITATION { return Knit { cost: 3, row: 1, col: 3, a: 1, b: 0, c: 0 } }
+    if id == KNIT_TIDY_SHED { return Knit { cost: 2, row: 2, col: 1, a: 2, b: 0, c: 0 } }
+    if id == KNIT_STONE_SHED { return Knit { cost: 3, row: 2, col: 2, a: 2, b: 0, c: 0 } }
+    if id == KNIT_OLD_HANDS { return Knit { cost: 4, row: 2, col: 3, a: 4, b: 0, c: 0 } }
+    if id == KNIT_WHOLESALE { return Knit { cost: 4, row: 2, col: 4, a: 3, b: 0, c: 0 } }
+    if id == KNIT_NIGHT_SHIFT { return Knit { cost: 3, row: 2, col: 5, a: 3, b: 0, c: 0 } }
+    if id == KNIT_THICK_SOCKS { return Knit { cost: 4, row: 3, col: 0, a: 5, b: 0, c: 0 } }
+    if id == KNIT_SPLIT_GRAIN { return Knit { cost: 5, row: 3, col: 1, a: 5, b: 6, c: 0 } }
+    if id == KNIT_FINE_GRANITE { return Knit { cost: 6, row: 3, col: 2, a: 6, b: 0, c: 0 } }
+    if id == KNIT_CHEESE_ROOM { return Knit { cost: 5, row: 3, col: 3, a: 7, b: 0, c: 0 } }
+    if id == KNIT_FROZEN_IN { return Knit { cost: 6, row: 3, col: 4, a: 8, b: 7, c: 0 } }
+    if id == KNIT_LONG_NIGHTS { return Knit { cost: 4, row: 3, col: 5, a: 9, b: 0, c: 0 } }
+    if id == KNIT_RULE_BOOK { return Knit { cost: 5, row: 3, col: 6, a: 9, b: 0, c: 0 } }
+    if id == KNIT_CHORUS { return Knit { cost: 7, row: 4, col: 1, a: 11, b: 12, c: 0 } }
+    if id == KNIT_SAIL_LOFT { return Knit { cost: 8, row: 4, col: 2, a: 12, b: 0, c: 0 } }
+    if id == KNIT_GOLDEN_LANTERNS { return Knit { cost: 7, row: 4, col: 3, a: 13, b: 0, c: 0 } }
+    if id == KNIT_SECOND_NATURE { return Knit { cost: 7, row: 4, col: 4, a: 14, b: 0, c: 0 } }
+    if id == KNIT_FISH_SUPPER { return Knit { cost: 8, row: 4, col: 5, a: 15, b: 16, c: 0 } }
+    if id == KNIT_TRUE_BELIEVER { return Knit { cost: 10, row: 5, col: 2, a: 18, b: 17, c: 0 } }
+    if id == KNIT_DEEP_WINTER { return Knit { cost: 10, row: 5, col: 3, a: 19, b: 0, c: 0 } }
+    if id == KNIT_FOLLOWING_WIND { return Knit { cost: 11, row: 5, col: 4, a: 20, b: 0, c: 0 } }
+    if id == KNIT_BOTH_VILLAGES { return Knit { cost: 14, row: 6, col: 3, a: 22, b: 23, c: 24 } }
+    if id == KNIT_CAST_OFF { return Knit { cost: 20, row: 7, col: 3, a: 25, b: 0, c: 0 } }
+    Knit {}
+}
+
+/// Old Faithful | Plain granite, red handle. Does what the broom tells it.
+pub const STONE_FAITHFUL: u64 = 0
+/// The Skipper | Bounces as it runs. Hops cracks and slush, and every landing keeps a chain alive.
+pub const STONE_SKIPPER: u64 = 1
+/// The Iron Kettle | Always steaming. Melts its own film and hardly curls, but it is slow to start.
+pub const STONE_KETTLE: u64 = 2
+/// The Splitter | Breaks in three at the first good knock. The pieces score for you.
+pub const STONE_SPLITTER: u64 = 3
+/// The Cheese | Soft, slow and delicious. Seals chase it up the fjord and shove it along.
+pub const STONE_CHEESE: u64 = 4
+/// The Sailstone | Carries a mast. Gusts push it on; it steers like a boat.
+pub const STONE_SAIL: u64 = 5
+/// The Ailsa | Glide. The finest stone ever cut. Every second untouched makes it faster.
+pub const STONE_AILSA: u64 = 6
+/// The Anvil | Carnage. Three times the weight. Nothing on the ice can turn it.
+pub const STONE_ANVIL: u64 = 7
+/// The Drumstone | Village. The crew sweeps to its beat, and each beat moves it on.
+pub const STONE_DRUM: u64 = 8
+pub const STONE_KINDS: u64 = 9
+
+/// Straw Broom | A broom.
+pub const HEAD_STRAW: u64 = 0
+/// Hog Bristle | Narrow and fierce. Melts twice as fast under half the width.
+pub const HEAD_HOG: u64 = 1
+/// Barn Broom | Enormous. Wets the whole road ahead, gently.
+pub const HEAD_BARN: u64 = 2
+/// Heather Besom | Its film freezes slowly and pulls the stone round hard.
+pub const HEAD_HEATHER: u64 = 3
+/// Silk Head | Glide. Leaves water like glass. A stone on it scarcely slows.
+pub const HEAD_SILK: u64 = 4
+/// The Flail | Carnage. The broom hits things too.
+pub const HEAD_FLAIL: u64 = 5
+/// Banner Broom | Village. The crew copies every stroke you make.
+pub const HEAD_BANNER: u64 = 6
+pub const HEAD_KINDS: u64 = 7
+
+/// Gran Effie | Steady
+pub const FOLK_GRAN: u64 = 0
+/// Pip | Everywhere
+pub const FOLK_PIP: u64 = 1
+/// Dot | Everywhere else
+pub const FOLK_DOT: u64 = 2
+/// The Vicar | Intervenes
+pub const FOLK_VICAR: u64 = 3
+/// Bailiff | Goat
+pub const FOLK_BAILIFF: u64 = 4
+/// Big Anders | Through, not round
+pub const FOLK_ANDERS: u64 = 5
+/// The Postmistress | Ahead of you
+pub const FOLK_POST: u64 = 6
+/// Olaf | Musical
+pub const FOLK_OLAF: u64 = 7
+pub const FOLK_KINDS: u64 = 8
+
+/// Vee | Everyone narrows the road to one deep wet line under the stone.
+pub const FORM_VEE: u64 = 0
+/// Line | Shoulder to shoulder on a wide road. A third more steering, and chains wait a quarter longer.
+pub const FORM_LINE: u64 = 1
+/// Fan | Strung out far ahead. A fifth less friction while the stone is fast, less water when it is slow.
+pub const FORM_FAN: u64 = 2
+/// Wall | Two files down the sides nudge the stone to the middle, and banks cost it no pace.
+pub const FORM_WALL: u64 = 3

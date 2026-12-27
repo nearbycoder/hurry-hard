@@ -1,0 +1,58 @@
+namespace sim
+
+// Moments the page has a line for. The rules decide when; the words live in
+// docs/play/js/words.js.
+pub const TOLD_HELLO: u64 = 0
+pub const TOLD_GRAN: u64 = 1
+pub const TOLD_TWINS: u64 = 2
+pub const TOLD_FEUD: u64 = 3
+pub const TOLD_1926: u64 = 4
+pub const TOLD_BOOM_SEEN: u64 = 5
+pub const TOLD_BOOM: u64 = 6
+pub const TOLD_THAW: u64 = 7
+pub const TOLD_SECOND_WINTER: u64 = 8
+pub const TOLD_VICAR: u64 = 9
+pub const TOLD_BAILIFF: u64 = 10
+pub const TOLD_NARROWS: u64 = 11
+pub const TOLD_LETTER: u64 = 12
+pub const TOLD_CRANE: u64 = 13
+pub const TOLD_OLD: u64 = 14
+pub const TOLD_ANDERS: u64 = 15
+pub const TOLD_GLACIER: u64 = 16
+pub const TOLD_POST: u64 = 17
+pub const TOLD_SHORE: u64 = 18
+pub const TOLD_OLAF: u64 = 19
+pub const TOLD_OVER: u64 = 20
+pub const TOLD_BOTH: u64 = 21
+pub const TOLD_READY: u64 = 22
+pub const TOLD_GANSEY: u64 = 23
+pub const TOLD_CLUB: u64 = 24
+pub const TOLD_ROAD: u64 = 25
+pub const TOLD_COMPANY: u64 = 26
+
+pub fn told(mut g: Game, id: u64) {
+    if g.told[id] == 1 { return }
+    g.told[id] = 1
+    emit(mut g, EV_STORY, 0.0, 0.0, 0.0, id)
+}
+
+/// Look for something new to say. Only ever one thing at a time.
+pub fn story(mut g: Game) {
+    let before = g.serial
+    let people: [u64; 7] = [UP_GRAN, UP_TWINS, UP_VICAR, UP_BAILIFF, UP_ANDERS, UP_POSTMISTRESS, UP_OLAF]
+    let lines: [u64; 7] = [TOLD_GRAN, TOLD_TWINS, TOLD_VICAR, TOLD_BAILIFF, TOLD_ANDERS, TOLD_POST, TOLD_OLAF]
+    if g.throws >= 1 { told(mut g, TOLD_HELLO) }
+    for i in 0..7u64 { if g.serial == before && g.ranks[people[i]] > 0 { told(mut g, lines[i]) } }
+    let marks: [f64; 9] = [240.0, 520.0, 900.0, 1500.0, 2000.0, 3520.0, 5600.0, 7560.0, 9300.0]
+    let at: [u64; 9] = [TOLD_FEUD, TOLD_1926, TOLD_BOOM_SEEN, TOLD_NARROWS, TOLD_LETTER, TOLD_CRANE, TOLD_GLACIER, TOLD_SHORE, TOLD_OVER]
+    for i in 0..9u64 { if g.serial == before && g.far >= marks[i] { told(mut g, at[i]) } }
+    if g.serial == before && g.gates > 0 { told(mut g, TOLD_BOOM) }
+    if g.serial == before && stitches_due(g) >= 2 && g.winter == 0 { told(mut g, TOLD_THAW) }
+    if g.serial == before && g.winter >= 1 { told(mut g, TOLD_SECOND_WINTER) }
+    if g.serial == before && g.winter >= 1 && g.winter_throws >= 1 { told(mut g, TOLD_CLUB) }
+    if g.serial == before && road_open(g) { told(mut g, TOLD_ROAD) }
+    if g.serial == before && lamps_lit(g) >= 4 { told(mut g, TOLD_COMPANY) }
+    if g.serial == before && knows(g, KNIT_BOTH_VILLAGES) { told(mut g, TOLD_BOTH) }
+    if g.serial == before && knows(g, KNIT_CAST_OFF) { told(mut g, TOLD_GANSEY) }
+    if g.serial == before && finale_open(g) { told(mut g, TOLD_READY) }
+}

@@ -1,0 +1,158 @@
+namespace sim
+
+// The stone of 1926. It was never measured because it never stopped: it has
+// been going round the fjord for a hundred years, and it is coming past again.
+pub const OLD_AWAY: u64 = 0
+pub const OLD_PASSING: u64 = 1
+pub const OLD_BESIDE: u64 = 2
+pub const OLD_RESTING: u64 = 3
+
+/// First seen from the ice cap, then every few throws.
+pub fn old_expected(g: Game) -> bool {
+    if g.trial > 0 || g.matched > 0 || g.finale == 1 || g.far < GLACIER { return false }
+    // Half the road lit, and it comes every time.
+    if lamps_lit(g) >= 4 { return g.since > 4.0 }
+    if g.told[TOLD_OLD] == 0 { return g.start >= GLACIER - 1400.0 && g.since > 5.0 }
+    g.throws % 4 == 1 && g.since > 7.0
+}
+
+/// Pace of the last throw: a long pull away from home, then steady.
+pub fn finale_pace(y: f64) -> f64 {
+    let v = mix(24.0, 58.0, ease(y, 0.0, 1300.0)) + 10.0 * ease(y, GLACIER, GLACIER + 900.0) - 8.0 * ease(y, SHORE, SHORE + 500.0)
+    let left = OVER_SKERRY - y
+    // Constant braking over the last of the ice.
+    lower(v, (2.0 * 4.0 * upper(0.0, left)).sqrt())
+}
+
+pub fn old_stone(mut g: Game, mut ice: Ice, c: Course, dt: f64) {
+    if g.finale == 1 { together(mut g, mut ice, c, dt); return }
+    let s = g.stones[0]
+    if g.old_state == OLD_AWAY {
+        if g.old_due == g.throws || !old_expected(g) || s.vy < 6.0 { return }
+        g.old_due = g.throws
+        let l = lane(c, s.y - 34.0)
+        let way = if s.x > l.x { -1.0 } else { 1.0 }
+        g.old = Stone { mode: MOVING, x: l.x + way * 2.4, y: s.y - 34.0, vy: s.vy + 9.0, spin: 0.7, pull: way }
+        g.old_state = OLD_PASSING
+        emit(mut g, EV_OLD, g.old.x, g.old.y, g.old.vy, 0)
+        return
+    }
+    if g.old_state != OLD_PASSING { return }
+    let o = g.old
+    let l = lane(c, o.y)
+    // It overtakes, crosses in front of you, and draws away.
+    let gap = o.y - s.y
+    o.vy = toward(o.vy, upper(s.vy, 7.0) + (if gap < 6.0 { 8.0 } else if gap < 26.0 { if lamps_lit(g) >= 4 && g.ended == 0 { 1.0 } else { 2.6 } } else { 9.0 }), 1.4, dt)
+    let want = l.x + o.pull * 2.4 * (1.0 - ease(gap, 2.0, 16.0)) + 1.2 * (o.y * 0.02).sin()
+    o.vx = (want - o.x) * 1.5 + l.dx * o.vy
+    o.x += o.vx * dt
+    o.y += o.vy * dt
+    o.angle += o.spin * dt
+    // A hundred years of polish. The line it leaves is the fastest on the fjord.
+    wipe(mut ice, o.x, o.y, 0.62, 0.4 + o.vy * 0.03, 0.4, 1.0 - (-26.0 * dt).exp())
+    g.old = o
+    if gap > 130.0 || o.y > OVER_SKERRY - 200.0 {
+        g.old_state = OLD_AWAY
+        told(mut g, TOLD_OLD)
+    }
+}
+
+/// The last throw. Whatever the player has built keeps the stone alive; staying
+/// beside the old one makes it easy. It waits. It has waited before.
+pub fn together(mut g: Game, mut ice: Ice, c: Course, dt: f64) {
+    let s = g.stones[0]
+    if g.old_state == OLD_AWAY {
+        if g.since < 1.6 { return }
+        let l = lane(c, s.y - 20.0)
+        g.old = Stone { mode: MOVING, x: l.x + 2.6, y: upper(0.5, s.y - 20.0), vy: s.vy + 8.0, spin: 0.7, pull: 1.0 }
+        g.old_state = OLD_BESIDE
+        g.together = 0.0
+        emit(mut g, EV_BESIDE, g.old.x, g.old.y, g.old.vy, 0)
+    }
+    if g.old_state == OLD_RESTING { return }
+    let o = g.old
+    let l = lane(c, o.y)
+    let near_end = ease(s.y, OVER_SKERRY - 420.0, OVER_SKERRY - 60.0)
+    let gap = s.y - o.y
+    let pace = finale_pace(o.y)
+    // The old stone eases off for you if you drop behind, and never by much.
+    o.vy = toward(o.vy, pace * (1.0 + bound(gap * 0.02, -0.35, 0.25)), 1.1, dt)
+    let want = l.x + 2.6 * (o.y * 0.0042).sin() * (1.0 - near_end)
+    o.vx = (want - o.x) * 1.3 + l.dx * o.vy
+    o.x += o.vx * dt
+    o.y += o.vy * dt
+    o.angle += o.spin * dt
+    wipe(mut ice, o.x, o.y, 0.62, 0.4 + o.vy * 0.03, 0.4, 1.0 - (-26.0 * dt).exp())
+    // Beside it, the ice is easy. Far from it, the village has to work.
+    let across = s.x - o.x
+    let close = across.abs() < 4.2 && gap.abs() < 14.0
+    if close { g.together += dt }
+    let help = (if close { 1.5 } else { 0.55 }) + 0.25 * g.tries.to_f64()
+    let goal = finale_pace(s.y) * (1.0 - bound(gap * 0.03, -0.3, 0.3))
+    s.vy = toward(s.vy, goal, help, dt)
+    if s.vy < 6.0 && s.y < OVER_SKERRY - 60.0 { s.vy = 6.0 }
+    if near_end > 0.0 {
+        let side = if across >= 0.0 { 1.0 } else { -1.0 }
+        s.vx = mix(s.vx, (o.x + side * 1.102 - s.x) * 2.2 + l.dx * s.vy, near_end * bound(6.0 * dt, 0.0, 1.0))
+        s.y = toward(s.y, o.y, near_end * 1.4, dt)
+    }
+    s.mode = MOVING
+    g.old = o
+    g.stones[0] = s
+    if o.y > OVER_SKERRY - 1.2 || (o.vy < 0.35 && o.y > OVER_SKERRY - 40.0) {
+        let side = if across >= 0.0 { 1.0 } else { -1.0 }
+        o.mode = RESTING
+        o.vx = 0.0
+        o.vy = 0.0
+        s.x = o.x + side * 1.1
+        s.y = o.y
+        s.vx = 0.0
+        s.vy = 0.0
+        g.old = o
+        g.stones[0] = s
+        g.old_state = OLD_RESTING
+        g.phase = MEASURE
+        g.since = 0.0
+        g.measure = 0.0
+        g.herring += g.purse
+        g.earned += g.purse
+        g.far = OVER_SKERRY
+        emit(mut g, EV_MEASURE, s.x, s.y, g.purse, 0)
+    }
+}
+
+/// Both stones, one brass measure. Turn it until it settles.
+@export("game_measure")
+pub fn game_measure(mut g: Game, turn: f64) {
+    if g.phase != MEASURE { return }
+    g.measure = bound(g.measure + turn.abs() * 0.12, 0.0, 1.0)
+    if g.measure >= 1.0 {
+        g.phase = ENDED
+        g.since = 0.0
+        g.ended = 1
+        emit(mut g, EV_ENDED, 0.0, 0.0, 0.0, 0)
+    }
+}
+
+pub fn finale_open(g: Game) -> bool { g.ended == 1 || rosettes(g) >= rosettes_for(MATCHES) && g.far >= OVER_SKERRY - 1200.0 && g.told[TOLD_OLD] == 1 && g.answers >= MATCHES && g.road == ROAD_LIT }
+
+@export("game_finale")
+pub fn game_finale(mut g: Game, mut ice: Ice, mut c: Course) -> u32 {
+    if g.phase != READY && g.phase != SETTLED && g.phase != ENDED { return 0 }
+    if !finale_open(g) || g.matched > 0 { return 0 }
+    g.trial = 0
+    g.finale = 1
+    g.tries += 1
+    g.old_state = OLD_AWAY
+    ready(mut g, mut ice, mut c)
+    1
+}
+
+/// Leave the last throw, before it or after it.
+@export("game_home")
+pub fn game_home(mut g: Game, mut ice: Ice, mut c: Course) {
+    if g.matched > 0 { end_match(mut g, mut ice, mut c); return }
+    g.finale = 0
+    g.old_state = OLD_AWAY
+    ready(mut g, mut ice, mut c)
+}

@@ -1,0 +1,119 @@
+namespace sim
+
+// Small checks on the rules themselves. Whole campaigns are played in tests/.
+fn near(a: f64, b: f64) -> bool { (a - b).abs() < 1.0e-9 }
+
+test "easing curves start at nothing and end at one" {
+    assert near(ease(0.0, 0.0, 10.0), 0.0)
+    assert near(ease(10.0, 0.0, 10.0), 1.0)
+    assert near(ease(99.0, 0.0, 10.0), 1.0)
+    assert near(bound(7.0, 0.0, 1.0), 1.0)
+    assert near(mix(2.0, 4.0, 0.5), 3.0)
+}
+
+test "every camp is on the ice and each is further than the last" {
+    for i in 1..CAMPS { assert camp_at(i) > camp_at(i - 1) }
+    assert camp_at(CAMPS - 1) < OVER_SKERRY
+}
+
+test "each winter holds further than the one before" {
+    for i in 1..8u64 { assert ice_edge(i) > ice_edge(i - 1) }
+    assert ice_edge(7) <= OVER_SKERRY
+}
+
+test "upgrades cost something, and only ask for things that exist" {
+    for i in 0..UPS {
+        let d = deal(i)
+        assert d.cost > 0.0
+        assert d.most >= 1
+        assert d.after <= UPS && d.after != i + 1
+        assert d.rival <= UPS
+        assert d.creed <= VILLAGE
+        if d.rival > 0 { assert deal(d.rival - 1).rival == i + 1 }
+    }
+}
+
+test "the gansey is knitted from the top down" {
+    assert knit(0).a == 0
+    for i in 1..KNITS {
+        let k = knit(i)
+        assert k.cost > 0
+        assert k.a > 0 && k.a <= KNITS && k.a != i + 1
+    }
+}
+
+test "a throw is always tired in the end" {
+    assert near(weary(0.0), 1.0)
+    assert near(weary(100.0), 1.0)
+    assert weary(200.0) > 10.0
+    assert tiring(9000.0, 0.2) > tiring(100.0, 0.9)
+}
+
+test "a fresh stone gains more from a shove than a spent one" {
+    let g = Game {}
+    g.launch = 20.0
+    g.fresh = 1.0
+    let s = Stone { mode: MOVING, vy: 5.0 }
+    let first = lift_of(g, s, 0.2)
+    g.fresh = 0.1
+    assert first > 0.0
+    assert lift_of(g, s, 0.2) < first
+    s.vy = 40.0
+    assert near(lift_of(g, s, 0.2), 0.0)
+}
+
+test "goodwill cannot be spent twice" {
+    let g = Game {}
+    g.favours = 5
+    g.favour_spent = 3
+    assert goodwill(g) == 2
+    g.favour_spent = 9
+    assert goodwill(g) == 0
+}
+
+test "a favour is thanked once and forgets nothing" {
+    let g = Game {}
+    g.thanks = bit(FAV_EGGS) + bit(FAV_ENCORE)
+    assert thanked(g, FAV_EGGS)
+    assert thanked(g, FAV_ENCORE)
+    assert !thanked(g, FAV_CHOIR)
+    assert favours_done(g) == 2
+}
+
+test "after four misses one slip is overlooked, then the favour is spoilt" {
+    let g = Game {}
+    g.favour = FAV_EGGS + 1
+    g.pardons = 1
+    g.pardoned = -9.0
+    g.since = 5.0
+    slip_up(mut g)
+    assert g.favour_off == 0
+    g.since = 9.0
+    slip_up(mut g)
+    assert g.favour_off == 1
+}
+
+test "rings are told apart by distance" {
+    let g = Game {}
+    g.house_x = 0.0
+    g.house_y = 100.0
+    g.house_r = 6.0
+    assert ring_of(g, Stone { mode: RESTING, x: 0.1, y: 100.0 }) == 4
+    assert ring_of(g, Stone { mode: RESTING, x: 5.0, y: 100.0 }) == 1
+    assert ring_of(g, Stone { mode: RESTING, x: 9.0, y: 100.0 }) == 0
+}
+
+test "the check sum notices a swap" {
+    let a: [f64; 8] = [0.0, 0.0, 0.0, 1.0, 2.0, 3.0, 4.0, 5.0]
+    let b: [f64; 8] = [0.0, 0.0, 0.0, 2.0, 1.0, 3.0, 4.0, 5.0]
+    assert check_sum(a, 8) != check_sum(b, 8)
+}
+
+test "ranks have their own places and must be whole numbers" {
+    assert rank_slot(79) == 119
+    assert rank_slot(80) == 1820
+    assert whole(3.0, 4.0)
+    assert !whole(3.5, 4.0)
+    assert !whole(-1.0, 4.0)
+    assert !whole(5.0, 4.0)
+}

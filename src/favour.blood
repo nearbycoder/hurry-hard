@@ -1,0 +1,237 @@
+namespace sim
+
+// A stone goes further in a minute than anyone can walk in an hour, so people
+// have started asking. Three favours a winter, each with a rule of its own.
+// Do two and the village will stand behind you against Over Skerry.
+/// Choir Practice | Ring enough bells in one throw. | Bells pay double this winter.
+pub const FAV_CHOIR: u64 = 0
+/// A Dozen Eggs | Carry them all the way without hitting anything but bells. | Everyone has breakfast: 40% more breath.
+pub const FAV_EGGS: u64 = 1
+/// Hot Soup | Get it there before it goes cold. | The runners stay warm: 6% less friction.
+pub const FAV_SOUP: u64 = 2
+/// Kindling | Break enough barrels and snowmen in one throw. | A fire by the hack: 6% faster throws.
+pub const FAV_WOOD: u64 = 3
+/// The Goat | The goat rides. It does not care for snowbanks. | It pulls: 8% faster throws.
+pub const FAV_GOAT: u64 = 4
+/// The Post | Stop beside the letter box. Nothing moves the stone but your throw and your broom. | Word gets round: 30% more herring.
+pub const FAV_POST: u64 = 5
+/// Lamp Oil | Light enough lanterns in one throw. | People stay out later: chains last 30% longer.
+pub const FAV_LAMPS: u64 = 6
+/// The Baby's Asleep | Pass by without bells and without shouting. | Both parents can sweep: the crew is 40% stronger.
+pub const FAV_NAP: u64 = 7
+/// Seal Census | Meet enough seals in one throw. | Counted seals pay double and push harder.
+pub const FAV_SEALS: u64 = 8
+/// Wash Day | Air the laundry: stay off the ice long enough. | A spare sheet: some wind in any stone.
+pub const FAV_LAUNDRY: u64 = 9
+/// Breakfast in Bed | Eggs and soup. Hit nothing but bells, and be quick. | A proper start: 40% more breath, 6% less friction.
+pub const FAV_BREAKFAST: u64 = 10
+/// The Goat and the Baby | No snowbanks, no bells, no shouting. | They are friends now: 8% faster throws, stronger crew.
+pub const FAV_CRADLE: u64 = 11
+/// Letters by Lamplight | Light enough lanterns, then stop at the letter box. | Good news from abroad: 50% more herring.
+pub const FAV_LETTERS: u64 = 12
+/// The Goat Joins the Choir | Ring enough bells, and never touch a snowbank. | An encore: bells pay double, chains last longer.
+pub const FAV_ENCORE: u64 = 13
+pub const FAVOURS: u64 = 14
+pub const FAVOURS_WANTED: u64 = 2
+
+/// What is asked for this winter. New ones come first.
+pub fn asked(g: Game, i: u64) -> u64 {
+    let order: [u64; 24] = [FAV_CHOIR, FAV_EGGS, FAV_SOUP, FAV_WOOD, FAV_GOAT, FAV_POST, FAV_LAMPS, FAV_NAP, FAV_SEALS, FAV_LAUNDRY, FAV_BREAKFAST, FAV_WOOD,
+        FAV_CRADLE, FAV_CHOIR, FAV_SOUP, FAV_LETTERS, FAV_GOAT, FAV_SEALS, FAV_ENCORE, FAV_POST, FAV_LAUNDRY, FAV_BREAKFAST, FAV_LAMPS, FAV_NAP]
+    order[(g.winter % 8) * 3 + i]
+}
+pub fn asking(g: Game) -> bool { g.far >= 300.0 && g.trial == 0 && g.finale == 0 && g.matched == 0 }
+pub fn thanked(g: Game, id: u64) -> bool { (g.thanks / bit(id)) % 2 == 1 }
+pub fn bit(id: u64) -> u64 {
+    let b: u64 = 1
+    for _ in 0..id { b *= 2 }
+    b
+}
+pub fn no_hits(f: u64) -> bool { f == FAV_EGGS || f == FAV_BREAKFAST }
+pub fn no_noise(f: u64) -> bool { f == FAV_NAP || f == FAV_CRADLE }
+pub fn no_banks(f: u64) -> bool { f == FAV_GOAT || f == FAV_CRADLE || f == FAV_ENCORE }
+/// On letter throws the whole village holds its breath.
+pub fn posting(g: Game) -> bool { g.favour > 0 && working(g) && has_post(g.favour - 1) }
+pub fn has_clock(f: u64) -> bool { f == FAV_SOUP || f == FAV_BREAKFAST }
+pub fn has_post(f: u64) -> bool { f == FAV_POST || f == FAV_LETTERS }
+/// The thing being counted, or 0 when it is metres or seconds.
+pub fn counting(f: u64) -> u64 {
+    if f == FAV_CHOIR || f == FAV_ENCORE { return BELL }
+    if f == FAV_LAMPS || f == FAV_LETTERS { return LANTERN }
+    if f == FAV_SEALS { return SEAL }
+    if f == FAV_WOOD { return BARREL }
+    0
+}
+
+pub fn favours_done(g: Game) -> u64 {
+    let n: u64 = 0
+    for i in 0..FAVOURS { if thanked(g, i) { n += 1 } }
+    n
+}
+
+/// How much is asked. It follows what a throw can do today, and never grows
+/// while you are trying.
+pub fn wanted(g: Game, id: u64) -> f64 {
+    let own = g.stats.speed * g.stats.clean
+    let run = 12.0 + own * own * 1.1
+    let w = lower(g.winter.to_f64(), 6.0)
+    if id == FAV_LETTERS { return 3.0 }
+    if counting(id) == BELL { return 5.0 + w * 2.0 }
+    if id == FAV_WOOD { return 6.0 + w * 2.0 }
+    if id == FAV_LAMPS { return 4.0 + w }
+    if id == FAV_SEALS { return 2.0 + (w / 2.0).floor() }
+    if id == FAV_LAUNDRY { return 2.0 }
+    how_far(run, id)
+}
+
+pub fn how_far(run: f64, id: u64) -> f64 {
+    let share: [f64; 14] = [0.0, 0.42, 0.8, 0.0, 0.6, 0.7, 0.0, 0.4, 0.0, 0.0, 0.36, 0.3, 0.5, 0.0]
+    (lower(run * share[id], 900.0) / 10.0).floor() * 10.0
+}
+
+/// Seconds the soup stays hot.
+pub fn soup_time(g: Game) -> f64 { 6.0 + 1.9 * g.favour_goal / upper(6.0, g.stats.speed * slope_of(g)) }
+
+@export("game_favour")
+pub fn game_favour(mut g: Game, mut ice: Ice, mut c: Course, id: u32) -> u32 {
+    if g.phase == SLIDING || g.phase == DELIVERY || !asking(g) { return 0 }
+    let i = id.to_u64()
+    if i >= 3 {
+        g.favour = 0
+        if g.phase == READY { ready(mut g, mut ice, mut c) }
+        return 1
+    }
+    let f = asked(g, i)
+    if thanked(g, f) { return 0 }
+    g.favour = f + 1
+    g.favour_goal = wanted(g, f)
+    g.favour_place = i
+    g.favour_tries = g.missed[i]
+    for n in 0..g.favour_tries { ease_goal(mut g, n + 1) }
+    let own = g.stats.speed * g.stats.clean
+    g.favour_far = how_far(12.0 + own * own * 1.1, f)
+    g.favour_got = 0.0
+    g.favour_off = 0
+    g.letter = 0.0
+    if g.phase == READY { ready(mut g, mut ice, mut c) }
+    1
+}
+
+/// The eggs, the goat or the baby has had enough. Nothing is lost but the throw.
+pub fn spoil(mut g: Game) {
+    if g.favour_off > 0 { return }
+    g.favour_off = 1
+    emit(mut g, EV_SPOILT, g.stones[0].x, g.stones[0].y, g.favour_got, g.favour - 1)
+}
+
+/// Something that should not have happened. After four misses they overlook
+/// one of these a throw, after eight two, and never more than three.
+pub fn slip_up(mut g: Game) {
+    if g.favour_off > 0 || g.since - g.pardoned < 1.0 { return }
+    if g.pardons == 0 { spoil(mut g); return }
+    g.pardons -= 1
+    g.pardoned = g.since
+}
+
+/// Wash day needs a breeze. The children turn a few things ahead into ramps.
+pub fn raise_ramps(g: Game, mut c: Course) {
+    let j = first_from(c, g.start + 45.0)
+    let last = g.start + 20.0
+    let n: u64 = 0
+    while j < c.count && n < 5 && c.things[j].y < g.start + 900.0 {
+        let t = c.things[j]
+        j += 1
+        if t.kind == RAMP { n += 1; last = t.y; continue }
+        if t.y < last + 60.0 || t.state != 0 || near_gate(t.y) || !(t.kind == HUT || t.kind == MOUND || t.kind == BARREL || t.kind == SNOWMAN) { continue }
+        let l = lane(c, t.y)
+        t.kind = RAMP
+        t.x = mix(l.x, t.x, 0.35)
+        t.r = 1.7
+        t.t = 99.0
+        c.things[j - 1] = t
+        n += 1
+        last = t.y
+    }
+}
+
+/// Something was touched on this throw.
+pub fn favour_hit(mut g: Game, kind: u64) {
+    if g.others == 1 && (g.favour == 0 || counting(g.favour - 1) == 0) { return }
+    if g.favour == 0 || g.favour_off > 0 || g.trial > 0 || g.finale == 1 { return }
+    let f = g.favour - 1
+    if no_hits(f) && kind != BELL && kind != CRACK && kind != RAMP { slip_up(mut g) }
+    if no_noise(f) && kind == BELL { slip_up(mut g) }
+    let what = counting(f)
+    if what == 0 || g.favour_off > 0 { return }
+    if kind == what || (what == LANTERN && kind == HIT_GOLD) || (what == BARREL && kind == SNOWMAN) {
+        g.favour_got += 1.0
+        if !has_post(f) { favour_check(mut g) }
+    }
+}
+
+/// Every miss, they decide they never needed quite so much.
+pub fn settle_for_less(mut g: Game) {
+    if g.favour == 0 || !working(g) { return }
+    g.favour_tries += 1
+    g.missed[g.favour_place] = g.favour_tries
+    ease_goal(mut g, g.favour_tries)
+}
+
+pub fn ease_goal(mut g: Game, tries: u64) {
+    if tries < 2 { return }
+    let f = g.favour - 1
+    if counting(f) > 0 { if (tries % 2 == 1 || tries > 4) && g.favour_goal > 2.0 { g.favour_goal -= 1.0 } }
+    else if f == FAV_LAUNDRY { g.favour_goal *= 0.88 }
+    else { g.favour_goal *= if tries > 4 { 0.84 } else { 0.93 } }
+}
+
+pub fn favour_step(mut g: Game, dt: f64) {
+    if g.favour == 0 || g.favour_off > 0 || g.trial > 0 || g.finale == 1 { return }
+    let f = g.favour - 1
+    let s = g.stones[0]
+    if has_post(f) || counting(f) > 0 { return }
+    if f == FAV_LAUNDRY { if s.z > 0.0 && g.lift < 0.0 { g.favour_got += dt } } else { g.favour_got = s.y - g.start }
+    if has_clock(f) && g.since > soup_time(g) { spoil(mut g); return }
+    favour_check(mut g)
+}
+
+pub fn favour_check(mut g: Game) {
+    if g.favour_off > 0 || g.favour_got < g.favour_goal { return }
+    let f = g.favour - 1
+    g.favour_off = 2
+    g.thanks += bit(f)
+    g.favour = 0
+    g.favours += 1
+    g.stitches += 1
+    g.prize = upper(20.0, g.best_purse * 1.5)
+    g.herring += g.prize
+    g.earned += g.prize
+    emit(mut g, EV_FAVOUR, g.stones[0].x, g.stones[0].y, g.prize, f)
+}
+
+/// A stone at rest may be close enough to the letter box.
+pub fn favour_stop(mut g: Game) {
+    if g.favour == 0 || g.favour_off > 0 || !has_post(g.favour - 1) || !working(g) || g.house_r <= 0.0 { return }
+    if mag(g.stones[0].x - g.house_x, g.stones[0].y - g.house_y) > g.house_r { g.letter = g.stones[0].y - g.start; spoil(mut g); return }
+    if g.favour == FAV_POST + 1 { g.favour_got = g.favour_goal }
+    favour_check(mut g)
+}
+
+/// This winter's thank-yous.
+pub fn figure_thanks(g: Game, mut s: Stats) {
+    if g.thanks == 0 { return }
+    if thanked(g, FAV_CHOIR) { s.bells *= 2.0 }
+    if thanked(g, FAV_EGGS) { s.puff *= 1.4; s.rest *= 1.4 }
+    if thanked(g, FAV_SOUP) { s.friction *= 0.94 }
+    if thanked(g, FAV_WOOD) { s.speed *= 1.06 }
+    if thanked(g, FAV_GOAT) { s.speed *= 1.08 }
+    if thanked(g, FAV_POST) { s.purse *= 1.3 }
+    if thanked(g, FAV_LAMPS) { s.window *= 1.3 }
+    if thanked(g, FAV_NAP) { s.crew *= 1.4 }
+    if thanked(g, FAV_SEALS) { s.seals *= 2.0; s.shove *= 1.5 }
+    if thanked(g, FAV_LAUNDRY) { s.sail += 0.45 }
+    if thanked(g, FAV_BREAKFAST) { s.puff *= 1.4; s.rest *= 1.4; s.friction *= 0.94 }
+    if thanked(g, FAV_CRADLE) { s.speed *= 1.08; s.crew *= 1.3 }
+    if thanked(g, FAV_LETTERS) { s.purse *= 1.5 }
+    if thanked(g, FAV_ENCORE) { s.bells *= 2.0; s.window *= 1.3 }
+}

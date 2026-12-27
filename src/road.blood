@@ -1,0 +1,64 @@
+namespace sim
+
+// The last winter. A stone that has been going round in the dark for a hundred
+// years needs something to steer by, so every lamp on the road to Over Skerry
+// has to be lit again: from every hack there is, and close enough to touch.
+pub const LAMPS: u64 = 8
+pub const ROAD_LIT: u64 = 255
+pub const LAMP_NEAR: f64 = 3.0
+
+pub fn lamp_y(i: u64) -> f64 {
+    let y: [f64; 8] = [460.0, 1440.0, 2420.0, 4080.0, 5980.0, 7180.0, 8300.0, 9880.0]
+    y[i]
+}
+/// On whichever side of the bend, where a stone wants to go anyway.
+pub fn lamp_x(c: Course, i: u64) -> f64 {
+    let l = lane(c, lamp_y(i))
+    let turn = lane(c, lamp_y(i) + 30.0).dx - lane(c, lamp_y(i) - 30.0).dx
+    l.x + (if turn > 0.0 { 1.0 } else { -1.0 }) * l.w * 0.3
+}
+pub fn lamp_lit(g: Game, i: u64) -> bool { (g.road / bit(i)) % 2 == 1 }
+pub fn road_open(g: Game) -> bool { g.winter >= 7 && g.ended == 0 }
+pub fn lamps_lit(g: Game) -> u64 {
+    let n: u64 = 0
+    for i in 0..LAMPS { if lamp_lit(g, i) { n += 1 } }
+    n
+}
+/// The next dark lamp from here on, as index + 1.
+pub fn dark_lamp(g: Game, y: f64) -> u64 {
+    if !road_open(g) || !working(g) { return 0 }
+    for i in 0..LAMPS { if lamp_y(i) > y && !lamp_lit(g, i) { return i + 1 } }
+    0
+}
+/// The furthest hack that still has the first dark lamp in front of it.
+pub fn lamp_camp(g: Game) -> u64 {
+    let n = dark_lamp(g, 0.0)
+    let best = g.camp
+    if n > 0 { for i in 0..camps_open(g) { if camp_at(i) < lamp_y(n - 1) - 60.0 { best = i } } }
+    best
+}
+
+pub fn light_road(mut g: Game, c: Course, before: f64) {
+    let s = g.stones[0]
+    let n = dark_lamp(g, before)
+    if n == 0 || lamp_y(n - 1) > s.y { return }
+    if (s.x - lamp_x(c, n - 1)).abs() > LAMP_NEAR + 1.7 * g.dark.to_f64() {
+        // Missed. Next time somebody leans out a little further with it.
+        g.dark += 1
+        emit(mut g, EV_DARK, lamp_x(c, n - 1), lamp_y(n - 1), s.x - lamp_x(c, n - 1), n - 1)
+        return
+    }
+    g.dark = 0
+    g.road += bit(n - 1)
+    g.prize = upper(20.0, g.best_purse * 0.5)
+    g.herring += g.prize
+    g.earned += g.prize
+    emit(mut g, EV_LAMP, lamp_x(c, n - 1), lamp_y(n - 1), lamps_lit(g).to_f64(), n - 1)
+}
+
+@export("game_lamp")
+pub fn game_lamp(c: Course, i: u32, mut out: [f64]) {
+    if out.len() < 2 || i.to_u64() >= LAMPS { return }
+    out[0] = lamp_x(c, i.to_u64())
+    out[1] = lamp_y(i.to_u64())
+}

@@ -1,0 +1,169 @@
+namespace sim
+
+// A save is a row of numbers with a version, a length and a checksum. Loading
+// reads into a scratch copy first, so a damaged save changes nothing.
+pub const SAVE_VERSION: u64 = 1
+pub const SAVE_LENGTH: u64 = 1840
+
+pub fn check_sum(data: [f64], n: u64) -> f64 {
+    let a: f64 = 7.0
+    for i in 3..n {
+        // Bounded, exact in f64, and sensitive to order.
+        let v = (data[i] * 8.0).floor()
+        let w = v - (v / 65521.0).floor() * 65521.0
+        a = (a * 31.0 + w) - ((a * 31.0 + w) / 65521.0).floor() * 65521.0
+    }
+    a
+}
+
+@export("game_save")
+pub fn game_save(g: Game, c: Course, mut out: [f64]) -> u32 {
+    if out.len() < SAVE_LENGTH { return 0 }
+    for i in 0..SAVE_LENGTH { out[i] = 0.0 }
+    out[0] = SAVE_VERSION.to_f64()
+    out[1] = SAVE_LENGTH.to_f64()
+    let f: [f64; 28] = [g.herring, g.earned, g.winter_earned, g.best, g.far, g.winter_far, g.last, g.best_purse, g.best_chain.to_f64(), g.throws.to_f64(),
+        g.winter_throws.to_f64(), g.hits.to_f64(), g.rate, g.winter.to_f64(), g.rule.to_f64(), g.creed.to_f64(), g.stitches.to_f64(), g.spent, g.camp.to_f64(), g.gates.to_f64(),
+        g.stone.to_f64(), g.head.to_f64(), g.form.to_f64(), g.seed.to_f64(), g.ended.to_f64(), g.tries.to_f64(), g.pad.turn, c.worn]
+    for i in 0..28u64 { out[3 + i] = f[i] }
+    out[31] = g.rise.to_f64()
+    out[32] = g.answers.to_f64()
+    out[33] = g.losses.to_f64()
+    out[34] = g.favour.to_f64()
+    out[35] = g.favour_goal
+    out[36] = g.thanks.to_f64()
+    out[37] = g.favours.to_f64()
+    out[38] = g.battered
+    let built: f64 = 0.0
+    for i in 0..WORKS { built = built * 3.0 + g.works[i].to_f64() }
+    out[39] = built
+    out[414] = g.favour_far
+    out[415] = g.favour_spent.to_f64()
+    for i in 0..3u64 { out[416 + i] = g.missed[i].to_f64() }
+    out[419] = g.favour_place.to_f64()
+    for i in 0..UPS { out[rank_slot(i)] = g.ranks[i].to_f64() }
+    for i in 0..32u64 { out[120 + i] = g.knits[i].to_f64() }
+    for i in 0..64u64 { out[152 + i] = g.told[i].to_f64() }
+    for i in 0..16u64 { out[216 + i] = g.medals[i].to_f64() }
+    for i in 0..34u64 {
+        // In the middle of a match, what is saved is the fjord it interrupted.
+        let s = if g.stashed == 1 { g.shelf[i] } else { g.stones[i + 2] }
+        let there = s.mode == RESTING
+        out[232 + i * 4] = if there { 1.0 } else { 0.0 }
+        out[233 + i * 4] = if there { s.kind.to_f64() } else { 0.0 }
+        out[234 + i * 4] = if there { (s.x * 100.0).round() / 100.0 } else { 0.0 }
+        out[235 + i * 4] = if there { (s.y * 100.0).round() / 100.0 } else { 0.0 }
+    }
+    for i in 0..46u64 { out[368 + i] = if g.stashed == 1 { g.lit[i] } else { lit_bits(c, i) } }
+    for i in 0..1400u64 { out[420 + i] = (c.trace[i].to_f64() * 10.0).round() / 10.0 }
+    out[1836] = g.road.to_f64()
+    out[1837] = g.letter
+    out[2] = check_sum(out, SAVE_LENGTH)
+    SAVE_LENGTH.to_u32()
+}
+
+/// The first eighty upgrades sit together, the rest at the far end.
+pub fn rank_slot(i: u64) -> u64 { if i < 80 { 40 + i } else { 1740 + i } }
+
+pub fn whole(v: f64, most: f64) -> bool { v >= 0.0 && v <= most && v == v.floor() }
+
+/// 0 is success. 1 not a save, 2 wrong version, 3 damaged, 4 impossible values.
+pub fn verify(data: [f64]) -> u32 {
+    if data.len() < SAVE_LENGTH || data[1] != SAVE_LENGTH.to_f64() { return 1 }
+    if data[0] != SAVE_VERSION.to_f64() { return 2 }
+    for i in 0..SAVE_LENGTH { if !(data[i] > -1.0e300 && data[i] < 1.0e300) { return 3 } }
+    if data[2] != check_sum(data, SAVE_LENGTH) { return 3 }
+    for i in 0..8u64 { if data[3 + i] < 0.0 { return 4 } }
+    if data[7] > OVER_SKERRY || data[8] > OVER_SKERRY { return 4 }
+    let most: [f64; 6] = [1000000.0, 7.0, 3.0, 1000000.0, 1.0e300, 6.0]
+    for i in 0..6u64 { if i != 4 && !whole(data[16 + i], most[i]) { return 4 } }
+    if !whole(data[1836], ROAD_LIT.to_f64()) || data[1837] < 0.0 || data[1837] > OVER_SKERRY { return 4 }
+    if !whole(data[23], 8.0) || !whole(data[24], 6.0) || !whole(data[25], 3.0) || !whole(data[31], 7.0) || !whole(data[32], MATCHES.to_f64()) || !whole(data[33], 1000000.0) || !whole(data[34], FAVOURS.to_f64()) || !whole(data[36], 16383.0) || !whole(data[37], 1000000.0) || data[35] < 0.0 || data[38] < 0.0 || !whole(data[39], 242.0) || data[414] < 0.0 || !whole(data[415], 14.0) || !whole(data[416], 1000000.0) || !whole(data[417], 1000000.0) || !whole(data[418], 1000000.0) || !whole(data[419], 2.0) { return 4 }
+    for i in 0..UPS { if !whole(data[rank_slot(i)], deal(i).most.to_f64()) { return 4 } }
+    for i in 0..UPS {
+        let r = deal(i).rival
+        if r > 0 && data[rank_slot(i)] > 0.0 && data[rank_slot(r - 1)] > 0.0 { return 4 }
+    }
+    for i in 0..KNITS { if !whole(data[120 + i], 1.0) { return 4 } }
+    for i in 0..64u64 { if !whole(data[152 + i], 1.0) { return 4 } }
+    for i in 0..16u64 { if !whole(data[216 + i], 3.0) { return 4 } }
+    0
+}
+
+@export("game_load")
+pub fn game_load(mut g: Game, mut ice: Ice, mut c: Course, data: [f64]) -> u32 {
+    let bad = verify(data)
+    if bad != 0 { return bad }
+    g.herring = data[3]
+    g.earned = data[4]
+    g.winter_earned = data[5]
+    g.best = data[6]
+    g.far = data[7]
+    g.winter_far = data[8]
+    g.last = data[9]
+    g.best_purse = data[10]
+    g.best_chain = data[11].to_u64()
+    g.throws = data[12].to_u64()
+    g.winter_throws = data[13].to_u64()
+    g.hits = data[14].to_u64()
+    g.rate = data[15]
+    g.winter = data[16].to_u64()
+    g.rule = data[17].to_u64()
+    g.creed = data[18].to_u64()
+    g.stitches = data[19].to_u64()
+    g.spent = data[20]
+    g.camp = data[21].to_u64()
+    g.gates = data[22].to_u64()
+    g.stone = data[23].to_u64()
+    g.head = data[24].to_u64()
+    g.form = data[25].to_u64()
+    g.seed = data[26].to_u64()
+    g.ended = data[27].to_u64()
+    g.tries = data[28].to_u64()
+    g.rise = data[31].to_u64()
+    g.answers = data[32].to_u64()
+    g.losses = data[33].to_u64()
+    g.matched = 0
+    g.stashed = 0
+    g.favour = data[34].to_u64()
+    g.favour_goal = data[35]
+    g.thanks = data[36].to_u64()
+    g.favours = data[37].to_u64()
+    g.battered = data[38]
+    let built = data[39]
+    for i in 0..WORKS {
+        let rest = (built / 3.0).floor()
+        g.works[WORKS - 1 - i] = (built - rest * 3.0).to_u64()
+        built = rest
+    }
+    g.favour_far = data[414]
+    g.favour_spent = data[415].to_u64()
+    for i in 0..3u64 { g.missed[i] = data[416 + i].to_u64() }
+    g.favour_place = data[419].to_u64()
+    g.favour_tries = g.missed[g.favour_place]
+    g.pad.turn = bound(data[29], -1.0, 1.0)
+    for i in 0..UPS { g.ranks[i] = data[rank_slot(i)].to_u64() }
+    g.worn_stitches = 0
+    for i in 0..32u64 {
+        g.knits[i] = data[120 + i].to_u64()
+        if g.knits[i] > 0 { g.worn_stitches += knit(i).cost }
+    }
+    for i in 0..64u64 { g.told[i] = data[152 + i].to_u64() }
+    for i in 0..16u64 { g.medals[i] = data[216 + i].to_u64() }
+    g.road = data[1836].to_u64()
+    g.letter = data[1837]
+    g.trial = 0
+    g.finale = 0
+    g.old_state = 0
+    if g.camp >= camps_open(g) { g.camp = 0 }
+    freeze(mut c, g.seed, g.rule, mods_of(g))
+    for i in 0..34u64 {
+        g.stones[i + 2] = if data[232 + i * 4] == 1.0 { Stone { mode: RESTING, kind: data[233 + i * 4].to_u64(), x: data[234 + i * 4], y: data[235 + i * 4] } } else { Stone {} }
+    }
+    for i in 0..46u64 { relight(mut c, i, data[368 + i]) }
+    for i in 0..1400u64 { c.trace[i] = data[420 + i].to_f32() }
+    if !stone_open(g, g.stone) { g.stone = 0 }
+    if !head_open(g, g.head) { g.head = 0 }
+    ready(mut g, mut ice, mut c)
+    0
+}

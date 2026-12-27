@@ -1,0 +1,148 @@
+namespace sim
+
+// The film: a thin map of melted water that brooms lay down and the stone reads.
+
+pub fn cell(row: u64, col: u64) -> u64 { (row % ROWS) * COLS + col }
+
+pub fn column(ice: Ice, row: u64, x: f64) -> f64 {
+    (x - ice.centre[row % ROWS]) / COL + 48.0
+}
+
+/// Lay fresh ice into one row of the window.
+pub fn fresh_row(mut ice: Ice, c: Course, row: u64) {
+    let y = (row.to_f64() + 0.5) * ROW
+    let slot = row % ROWS
+    let l = lane(c, y)
+    ice.centre[slot] = l.x
+    let base: u8 = if c.rule == RULE_BLACK { 1 } else { 0 }
+    for col in 0..COLS {
+        let i = slot * COLS + col
+        ice.film[i] = 0.0
+        ice.gloss[i] = 0.0
+        ice.kind[i] = base
+    }
+    // The groove worn by the longest throw.
+    let mark = (y / 8.0).to_u64()
+    if y < c.worn && mark + 1 < 1400 {
+        let f = y / 8.0 - mark.to_f64()
+        let at = (c.trace[mark].to_f64() * (1.0 - f) + c.trace[mark + 1].to_f64() * f) / COL + 48.0
+        let from = upper(0.0, at - 3.0).to_u64()
+        for col in from..from + 6 {
+            let k = bound(1.6 - ((col.to_f64() + 0.5) - at).abs() * 0.62, 0.0, 1.0)
+            if col < COLS { ice.gloss[slot * COLS + col] = (0.42 * k).to_f32() }
+        }
+    }
+    let j = first_from(c, y - 40.0)
+    while j < c.count && c.things[j].y < y + 40.0 {
+        let t = c.things[j]
+        j += 1
+        if t.kind < PATCH_BLACK || t.kind > PATCH_SINGING { continue }
+        let v = (y - t.y) / t.face
+        if v.abs() >= 1.0 { continue }
+        // A wandering edge, so patches look like weather and not like ovals.
+        let wobble = 1.0 + 0.16 * (y * 0.9 + t.x).sin() + 0.09 * (y * 2.3).sin()
+        let half = t.r * (1.0 - v * v).sqrt() * wobble
+        for col in 0..COLS {
+            let x = l.x + (col.to_f64() - 47.5) * COL
+            if (x - t.x).abs() < half { ice.kind[slot * COLS + col] = (t.kind - 9).to_u8() }
+        }
+    }
+}
+
+/// Slide the window along so it covers from behind the stone to well ahead.
+pub fn follow(mut ice: Ice, c: Course, y: f64) {
+    let start = (upper(0.0, y - 45.0) / ROW).to_u64()
+    if start < ice.low || start > ice.high || ice.high == 0 {
+        ice.low = start
+        ice.high = start
+    }
+    ice.low = start
+    while ice.high < start + ROWS {
+        let row = ice.high
+        fresh_row(mut ice, c, row)
+        ice.high += 1
+    }
+}
+
+/// One broom stroke: raise the film under a footprint around (x, y).
+/// `back` and `ahead` stretch it along the ice so it reads at any speed.
+pub fn wipe(mut ice: Ice, x: f64, y: f64, half: f64, back: f64, ahead: f64, amount: f64) {
+    if y - back < 0.0 { return }
+    let r0 = ((y - back) / ROW).to_u64()
+    let r1 = ((y + ahead) / ROW).to_u64()
+    for row in r0..r1 + 1 {
+        if row < ice.low || row >= ice.high { continue }
+        let mid = column(ice, row, x)
+        let reach = half / COL
+        let from = upper(0.0, mid - reach - 1.0).to_u64()
+        let to = upper(0.0, lower(95.0, mid + reach + 1.0)).to_u64()
+        for col in from..to + 1 {
+            let off = ((col.to_f64() + 0.5) - mid).abs()
+            let k = bound(reach + 0.5 - off, 0.0, 1.0)
+            if k <= 0.0 { continue }
+            let i = cell(row, col)
+            let gain = (amount * k).to_f32()
+            ice.film[i] = ice.film[i] + (1.0 - ice.film[i]) * gain
+            if ice.gloss[i] < ice.film[i] { ice.gloss[i] = ice.film[i] }
+        }
+    }
+}
+
+/// Take the frost and slush off the ice under a stroke.
+pub fn scrape(mut ice: Ice, x: f64, y: f64, half: f64, ahead: f64) {
+    let r0 = (upper(0.0, y - 0.5) / ROW).to_u64()
+    let r1 = (upper(0.0, y + ahead) / ROW).to_u64()
+    for row in r0..r1 + 1 {
+        if row < ice.low || row >= ice.high { continue }
+        let mid = column(ice, row, x)
+        let from = bound(mid - half / COL, 0.0, 95.0).to_u64()
+        let to = bound(mid + half / COL, 0.0, 95.0).to_u64()
+        for col in from..to + 1 {
+            let i = cell(row, col)
+            if ice.kind[i] == 2 || ice.kind[i] == 3 { ice.kind[i] = 0 }
+        }
+    }
+}
+
+pub fn gloss_at(ice: Ice, x: f64, y: f64) -> f64 {
+    if y < 0.0 { return 0.0 }
+    let row = (y / ROW).to_u64()
+    if row < ice.low || row >= ice.high { return 0.0 }
+    ice.gloss[cell(row, bound(column(ice, row, x), 0.0, 95.0).to_u64())].to_f64()
+}
+
+pub fn film_at(ice: Ice, x: f64, y: f64) -> f64 {
+    if y < 0.0 { return 0.0 }
+    let row = (y / ROW).to_u64()
+    if row < ice.low || row >= ice.high { return 0.0 }
+    let u = bound(column(ice, row, x) - 0.5, 0.0, 94.0)
+    let col = u.to_u64()
+    let f = u - col.to_f64()
+    let i = cell(row, col)
+    ice.film[i].to_f64() * (1.0 - f) + ice.film[i + 1].to_f64() * f
+}
+
+pub fn kind_at(ice: Ice, x: f64, y: f64) -> u64 {
+    if y < 0.0 { return 0 }
+    let row = (y / ROW).to_u64()
+    if row < ice.low || row >= ice.high { return 0 }
+    ice.kind[cell(row, bound(column(ice, row, x), 0.0, 95.0).to_u64())].to_u64()
+}
+
+/// The film freezes again; the shine it leaves lasts longer.
+pub fn refreeze(mut ice: Ice, rate: f64, dt: f64) {
+    let keep = (-rate * dt).exp().to_f32()
+    let shine = (-0.035 * dt).exp().to_f32()
+    for i in 0..CELLS {
+        ice.film[i] = ice.film[i] * keep
+        ice.gloss[i] = ice.gloss[i] * shine
+    }
+}
+
+pub fn pack(mut ice: Ice) {
+    for i in 0..CELLS {
+        ice.texels[i * 4] = (ice.film[i] * 255.0).to_u8()
+        ice.texels[i * 4 + 1] = (ice.gloss[i] * 255.0).to_u8()
+        ice.texels[i * 4 + 2] = ice.kind[i] * 60
+    }
+}

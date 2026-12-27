@@ -1,0 +1,310 @@
+namespace sim
+
+// Over Skerry never says anything. One night a blue stone slides in out of the
+// dark and stops on the button, and it is plain enough what is being asked.
+// Four matches of real curling: same plain stone for both sides, nearest scores.
+pub const BLUE: u64 = 101
+pub const MATCHES: u64 = 4
+/// Pace a stone loses every second while everybody stands and watches it.
+pub const HUSH: f64 = 1.7
+
+@derive(Copy)
+pub struct Match {
+    start: f64 = 0.0
+    // From the hack to the button, stones a side, and guards already standing.
+    run: f64 = 150.0
+    each: u64 = 2
+    ends: u64 = 1
+    guards: u64 = 0
+    // Metres reached before the first blue stone comes.
+    far: f64 = 0.0
+}
+
+pub fn match_of(id: u64) -> Match {
+    if id == 1 { return Match { start: 60.0, run: 110.0, each: 2, far: 1400.0 } }
+    if id == 2 { return Match { start: 1500.0, run: 120.0, each: 2, ends: 2, far: 2900.0 } }
+    if id == 3 { return Match { start: 2600.0, run: 125.0, each: 3, ends: 2, guards: 2, far: 5700.0 } }
+    Match { start: 10560.0, run: 135.0, each: 3, ends: 3, guards: 2, far: 8600.0 }
+}
+
+pub fn match_open(g: Game) -> bool {
+    let from: [u64; 5] = [1, 2, 4, 6, 99]
+    g.answers < MATCHES && g.winter >= from[g.answers] && favours_done(g) >= FAVOURS_WANTED && rosettes(g) >= rosettes_for(g.answers) && g.far >= match_of(g.answers + 1).far && g.trial == 0 && g.finale == 0 && g.matched == 0
+}
+
+/// The ice past here is Over Skerry's until they have been answered.
+pub fn edge_of(g: Game) -> f64 {
+    let most: [u64; 5] = [1, 2, 4, 6, 7]
+    ice_edge(if g.winter < most[g.answers] { g.winter } else { most[g.answers] })
+}
+
+pub fn match_stats() -> Stats {
+    Stats { speed: 17.0, clean: 1.0, mark: 0.0, half: 0.7, reach: 3.2, melt: 8.0, friction: 2.2, preview: 600.0, puff: 16.0, house: 1.0, steer: 0.55, settle: 1.6, guide: 0.12 }
+}
+
+/// Clear the ice for something else and remember how it lay.
+pub fn stash(mut g: Game, c: Course) {
+    if g.stashed == 1 { return }
+    g.stashed = 1
+    for i in 0..34u64 {
+        g.shelf[i] = g.stones[i + 2]
+        g.stones[i + 2].mode = GONE
+    }
+    for i in 0..46u64 { g.lit[i] = lit_bits(c, i) }
+}
+
+pub fn unstash(mut g: Game, mut c: Course) {
+    if g.stashed == 0 { return }
+    g.stashed = 0
+    freeze(mut c, g.seed, g.rule, mods_of(g))
+    for i in 0..34u64 { g.stones[i + 2] = g.shelf[i] }
+    for i in 0..46u64 { relight(mut c, i, g.lit[i]) }
+}
+
+/// Lit lanterns, forty to a number.
+pub fn lit_bits(c: Course, i: u64) -> f64 {
+    let bits: f64 = 0.0
+    let unit: f64 = 1.0
+    for j in 0..40u64 {
+        let at = i * 40 + j
+        if at < c.count && c.things[at].state == 2 { bits += unit }
+        unit *= 2.0
+    }
+    bits
+}
+pub fn relight(mut c: Course, i: u64, all: f64) {
+    let bits = all
+    for j in 0..40u64 {
+        let half = (bits / 2.0).floor()
+        if bits - half * 2.0 == 1.0 && i * 40 + j < c.count { c.things[i * 40 + j].state = 2 }
+        bits = half
+    }
+}
+
+pub fn from_button(g: Game, s: Stone) -> f64 { mag(s.x - g.house_x, s.y - g.house_y) }
+
+/// Has everybody thrown everything they had this end?
+pub fn all_thrown(g: Game) -> bool { let n = match_of(g.matched).each; g.mine >= n && g.sent >= n }
+/// Whoever scored has to go first in the next end, and the other side gets the
+/// last word. To begin with, that is us.
+pub fn our_turn(g: Game) -> bool { if g.first == 1 { g.mine <= g.sent } else { g.mine < g.sent } }
+
+/// Close an end: a point for every stone nearer than the other side's best.
+pub fn close_end(mut g: Game) {
+    count_up(mut g)
+    g.closed = 1
+    g.points = 0
+    let best: f64 = 99.0
+    for i in 2..STONES {
+        let s = g.stones[i]
+        if s.mode != GONE && (s.kind == BLUE) == (g.lying == 1) { best = lower(best, from_button(g, s)) }
+    }
+    if g.lying > 0 {
+        for i in 2..STONES {
+            let s = g.stones[i]
+            let d = from_button(g, s)
+            if s.mode != GONE && (s.kind == BLUE) == (g.lying == 2) && d < best && d < g.house_r + s.radius { g.points += 1 }
+        }
+        if g.lying == 1 { g.ours += g.points } else { g.theirs += g.points }
+    }
+    // Level at the finish means one more end, and as many as it takes.
+    if g.end >= match_of(g.matched).ends && g.ours != g.theirs { g.won = if g.ours > g.theirs { 1 } else { 2 } }
+    emit(mut g, EV_END, g.house_x, g.house_y, g.points.to_f64(), g.lying)
+}
+
+/// Clean ice, guards up, and off again.
+pub fn begin_end(mut g: Game, mut ice: Ice, mut c: Course) {
+    if g.lying > 0 { g.first = if g.lying == 1 { 1 } else { 0 } }
+    g.end += 1
+    g.closed = 0
+    g.sent = 0
+    g.mine = 0
+    g.laid = 0
+    g.lying = 0
+    for i in 2..STONES { g.stones[i].mode = GONE }
+    ready(mut g, mut ice, mut c)
+    for i in 0..match_of(g.matched).guards {
+        let w = if i == 0 { -1.25 } else { 1.5 }
+        let _i = lay(mut g, Stone { mode: RESTING, kind: BLUE, x: g.house_x + w, y: g.house_y - 11.0 - 2.4 * i.to_f64() })
+    }
+    if our_turn(g) { emit(mut g, EV_YOURS, 0.0, 0.0, g.near, g.lying) } else { send_blue(mut g, mut ice, c) }
+}
+
+/// Who lies nearest, and how near.
+pub fn count_up(mut g: Game) {
+    g.lying = 0
+    g.near = 99.0
+    for i in 2..STONES {
+        let s = g.stones[i]
+        if s.mode == GONE { continue }
+        let d = from_button(g, s)
+        if d < g.near && d < g.house_r + s.radius {
+            g.near = d
+            g.lying = if s.kind == BLUE { 2 } else { 1 }
+        }
+    }
+}
+
+pub fn lay(mut g: Game, s: Stone) -> u64 {
+    let slot = 2 + g.laid % 34
+    g.laid += 1
+    g.stones[slot] = s
+    slot
+}
+
+/// Their turn. They draw to the button, or play yours off it if it is lying well.
+pub fn send_blue(mut g: Game, mut ice: Ice, c: Course) {
+    let seed = 1 + g.matched * 977 + g.end * 3571 + g.sent * 131 + g.losses * 7919 + g.answers * 17
+    for _ in 0..3u64 { let _r = random(mut seed) }
+    // Every match lost, they are a little kinder about it.
+    let slack = 1.0 + 1.1 * lower(g.losses.to_f64(), 5.0)
+    let good: [f64; 5] = [0.0, 3.4, 3.0, 3.4, 3.2]
+    let x = g.house_x + good[g.matched] * slack * between(mut seed, 0.35, 1.0) * side(mut seed)
+    let y = g.house_y + good[g.matched] * slack * between(mut seed, -0.7, 0.7)
+    let arrive: f64 = 0.0
+    count_up(mut g)
+    if g.lying == 1 && g.near < 2.6 && g.sent > 0 && random(mut seed) > 0.35 * g.losses.to_f64() {
+        for i in 2..STONES {
+            if g.stones[i].mode == RESTING && (from_button(g, g.stones[i]) - g.near).abs() < 0.001 {
+                x = g.stones[i].x + between(mut seed, -0.7, 0.7) * lower(slack, 2.0)
+                y = g.stones[i].y
+                arrive = 4.5
+            }
+        }
+    }
+    let far: f64 = 34.0
+    let slant = between(mut seed, -0.05, 0.05)
+    let v = (arrive * arrive + 2.0 * HUSH * far).sqrt()
+    let n = (1.0 + slant * slant).sqrt()
+    let _i = lay(mut g, Stone { mode: MOVING, kind: BLUE, x: x + slant * far, y: y + far, vx: -slant * v / n, vy: -v / n, spin: -0.8 })
+    g.sent += 1
+    g.phase = WATCH
+    g.since = 0.0
+    // The camera stands where the first stone is kept, just short of the house.
+    g.stones[0] = Stone { mode: GONE, kind: 0, x: g.house_x, y: g.house_y - 7.5 }
+    ice.high = 0
+    follow(mut ice, c, g.house_y - 7.5)
+    emit(mut g, EV_BLUE, x, y, v, g.sent)
+}
+
+/// Stones run down by themselves while both sides hold their breath.
+pub fn watch(mut g: Game, mut ice: Ice, mut c: Course, dt: f64) {
+    let busy = false
+    for i in 2..STONES {
+        let s = g.stones[i]
+        if s.mode != MOVING { continue }
+        busy = true
+        let v = mag(s.vx, s.vy)
+        let k = upper(0.0, v - HUSH * dt) / upper(0.001, v)
+        s.vx *= k
+        s.vy *= k
+        s.lock -= dt
+        s.x += s.vx * dt
+        s.y += s.vy * dt
+        s.angle += s.spin * dt
+        let l = lane(c, s.y)
+        if (s.x - l.x).abs() > l.w - s.radius {
+            s.x = l.x + (if s.x > l.x { 1.0 } else { -1.0 }) * (l.w - s.radius)
+            s.vx *= -0.5
+        }
+        if v < 0.06 { s.mode = RESTING; s.vx = 0.0; s.vy = 0.0 }
+        g.stones[i] = s
+    }
+    knock_all(mut g)
+    if busy || g.since < 0.8 { return }
+    count_up(mut g)
+    if all_thrown(g) {
+        g.phase = SETTLED
+        g.since = 0.0
+        close_end(mut g)
+        return
+    }
+    ready(mut g, mut ice, mut c)
+    emit(mut g, EV_YOURS, 0.0, 0.0, g.near, g.lying)
+}
+
+pub fn begin_match(mut g: Game, mut ice: Ice, mut c: Course) -> bool {
+    if !match_open(g) || (g.phase != READY && g.phase != SETTLED) { return false }
+    if g.phase == SETTLED { leave_stone(mut g, c) }
+    stash(mut g, c)
+    g.matched = g.answers + 1
+    g.won = 0
+    g.end = 0
+    g.ours = 0
+    g.theirs = 0
+    g.first = 0
+    g.lying = 0
+    g.old_state = 0
+    freeze(mut c, 4000 + g.matched, RULE_PLAIN, 0)
+    // A clean sheet, and as good as straight.
+    c.count = 0
+    for i in 0..4u64 { c.amp[i] = c.amp[i] * 0.03 }
+    begin_end(mut g, mut ice, mut c)
+    true
+}
+
+/// While our stone runs: no purse, no crew, just the broom and whatever it hits.
+pub fn in_match(mut g: Game, mut c: Course, dt: f64) {
+    let s = g.stones[0]
+    let u = s.y - g.house_y - 16.0
+    // Straw is laid behind the house, so nothing runs on for ever.
+    if u > 0.0 && s.mode == MOVING { s.vy = upper(0.0, s.vy - 9.0 * dt); s.vx *= 0.98; g.stones[0] = s }
+    for i in 0..STONES { if g.stones[i].mode == MOVING { return } }
+    finish(mut g, mut c)
+}
+
+/// Your stone has stopped. The last one of the match decides it.
+pub fn stop_in_match(mut g: Game) {
+    let s = g.stones[0]
+    g.last = from_button(g, s)
+    s.mode = RESTING
+    s.lock = 0.0
+    let _i = lay(mut g, s)
+    g.stones[0].mode = GONE
+    for i in 2..STONES { if g.stones[i].mode == MOVING { g.stones[i].mode = RESTING } }
+    g.mine += 1
+    count_up(mut g)
+    emit(mut g, EV_STOP, s.x, s.y, g.last, 0)
+    if all_thrown(g) { close_end(mut g) }
+}
+
+/// After a stone: theirs next, or home with the news.
+pub fn after_stone(mut g: Game, mut ice: Ice, mut c: Course) {
+    if g.won == 0 {
+        if g.closed == 1 { begin_end(mut g, mut ice, mut c) } else { send_blue(mut g, mut ice, c) }
+        return
+    }
+    if g.won == 1 {
+        g.answers = g.matched
+        g.losses = 0
+        g.prize = 3.0 * g.best_purse
+        g.herring += g.prize
+        g.earned += g.prize
+    } else { g.losses += 1 }
+    emit(mut g, EV_ANSWER, 0.0, 0.0, g.near, g.won)
+    end_match(mut g, mut ice, mut c)
+}
+pub fn end_match(mut g: Game, mut ice: Ice, mut c: Course) {
+    g.matched = 0
+    g.won = 0
+    unstash(mut g, mut c)
+    ready(mut g, mut ice, mut c)
+}
+
+/// Where a stone would stop if nobody touched the ice in front of it again.
+/// The film it is already riding takes a moment to run out.
+pub fn rest_of(g: Game, c: Course, from: Stone) -> Stone {
+    let s = from
+    let launch = if g.phase == SLIDING { g.launch } else { mag(from.vx, from.vy) }
+    s.pull = 0.0
+    s.ice = 0
+    for _ in 0..2400u64 {
+        let k = if g.matched > 0 { 1.0 } else { tiring(s.y, fresh_at(g, s.y, launch)) }
+        let v = slide(mut s, g.stats, lane(c, s.y), k, 0.0, 0.05)
+        if v < 0.14 { break }
+        s.wet *= 0.94
+        s.x += s.vx * 0.05
+        s.y += s.vy * 0.05
+    }
+    s
+}

@@ -1,0 +1,196 @@
+namespace sim
+
+// The crew runs ahead of the stone. Each has a place to be, a way of sweeping
+// and one thing nobody else does.
+@repr(C) @derive(Copy)
+pub struct Mate {
+    here: u64 = 0
+    // Relative to the stone, like the broom.
+    x: f64 = 0.0
+    y: f64 = 3.0
+    work: f64 = 0.0
+    // Seconds until the special thing can happen again, and since it last did.
+    wait: f64 = 0.0
+    t: f64 = 99.0
+    // Somewhere to be: a thing on the ice, as index + 1.
+    errand: u64 = 0
+}
+
+/// Where the n-th sweeper stands in each formation: across, then ahead.
+pub fn slot(form: u64, n: u64, x: f64, wide: f64) -> f64 {
+    let i = n.to_f64()
+    let way = if n % 2 == 0 { 1.0 } else { -1.0 }
+    let rank = (n / 2).to_f64() + 1.0
+    if form == FORM_LINE { return way * rank * 0.85 * wide }
+    if form == FORM_FAN { return way * (0.25 + 0.12 * i) }
+    if form == FORM_WALL { return way * 1.5 * wide }
+    x * 0.3 + way * 0.22 * rank
+}
+pub fn lead(form: u64, n: u64, v: f64) -> f64 {
+    let i = n.to_f64()
+    if form == FORM_LINE { return 3.6 + 0.1 * i }
+    if form == FORM_FAN { return 4.5 + 2.4 * i + 0.1 * v }
+    if form == FORM_WALL { return 2.0 + 1.5 * i }
+    3.4 + 0.95 * i
+}
+
+pub fn nearest_errand(c: Course, s: Stone, far: f64) -> u64 {
+    let j = first_from(c, s.y + 2.0)
+    while j < c.count && c.things[j].y < s.y + 16.0 + s.vy * 0.5 {
+        let t = c.things[j]
+        let across = (t.x - s.x).abs()
+        if t.state == 0 && (t.kind == BELL || t.kind == LANTERN || t.kind == BARREL || t.kind == SNOWMAN) && across < far && across > 1.4 { return j + 1 }
+        j += 1
+    }
+    0
+}
+
+pub fn crew_step(mut g: Game, mut ice: Ice, mut c: Course, dt: f64) {
+    let s = g.stones[0]
+    let st = g.stats
+    let v = mag(s.vx, s.vy)
+    let calling = g.calling > 0.0 || st.soup > 0.0
+    let n: u64 = 0
+    for i in 0..FOLK_KINDS {
+        let m = g.crew[i]
+        if m.here == 0 { continue }
+        let place = n
+        n += 1
+        m.wait -= dt
+        m.t += dt
+        let tx = slot(g.form, place, g.broom.x, 1.0)
+        let ty = lead(g.form, place, v)
+        let power: f64 = 0.5
+        let half: f64 = 0.5
+        let twins = i == FOLK_PIP || i == FOLK_DOT
+        if i == FOLK_GRAN { half = 0.85; power = 0.42; tx *= 0.4 }
+        if i == FOLK_GRAN && has(g, UP_GRAN_REST) { power *= mix(5.0, 0.8, g.broom.down) }
+        if i == FOLK_GRAN && has(g, UP_GRAN_DUET) {
+            // Shoulder to shoulder with Una, on whichever side has room.
+            tx = g.broom.x + 0.55
+            ty = g.broom.y + 0.9
+            power *= 0.8 + 2.4 * g.broom.stroke * g.broom.down
+        }
+        if twins {
+            let k = g.clock * 2.3 + i.to_f64() * 2.1
+            tx += 1.1 * (k * 1.7).sin()
+            ty += 1.4 * k.cos()
+            power = 0.34
+            if has(g, UP_TWIN_TRAIN) { tx = if i == FOLK_PIP { -0.45 } else { 0.45 }; ty = -1.3; power = 0.0 }
+        }
+        if i == FOLK_ANDERS { half = 0.42; power = 0.95 }
+        if i == FOLK_POST { ty += 6.0 + 0.12 * v; power = 0.5 }
+        if i == FOLK_BAILIFF { half = 0.6; power = 0.5 }
+        if i == FOLK_OLAF { power = 0.38 }
+        // Off to ring something.
+        let train = twins && has(g, UP_TWIN_TRAIN)
+        let dares = twins && has(g, UP_TWIN_DARES)
+        let far = if train { 0.0 } else if twins { (if dares { 10.0 } else { 5.0 }) + st.errands } else { st.errands }
+        if far > 0.0 {
+            if m.errand == 0 && m.wait <= 0.0 && !busy(g, i) { m.errand = nearest_errand(c, s, far) }
+            if m.errand > 0 && !free_errand(g, i, m.errand) { m.errand = 0 }
+            if m.errand > 0 {
+                let t = c.things[m.errand - 1]
+                tx = t.x - s.x
+                ty = t.y - s.y
+                if t.state != 0 || ty < -1.5 { m.errand = 0; m.wait = 0.5 }
+                else if (m.x - tx).abs() < 0.9 && (m.y - ty).abs() < 1.6 {
+                    g.crew[i] = m
+                    let before = g.chain
+                    touch(mut g, mut c, m.errand - 1, 0.6)
+                    m = g.crew[i]
+                    if dares && g.chain > before {
+                        g.chain += 1
+                        g.hits += 1
+                        if g.chain > g.longest { g.longest = g.chain }
+                    }
+                    m.errand = 0
+                    m.t = 0.0
+                    m.wait = if dares { 0.8 } else if twins { 1.6 } else { 3.0 }
+                }
+            }
+        }
+        // They can always keep up. Nobody has ever explained it.
+        let quick = if m.errand > 0 { 7.0 } else { 3.4 }
+        m.x = toward(m.x, tx, quick, dt)
+        m.y = toward(m.y, ty, quick, dt)
+        let time = if st.song > 0.0 { 0.8 + 1.1 * g.broom.groove } else { 1.0 }
+        let copy = if g.head == HEAD_BANNER { 0.7 + 0.7 * g.broom.stroke } else { 1.0 }
+        let effort = power * st.crew * time * copy * (if calling { 2.2 } else { 1.0 })
+        m.work = toward(m.work, if m.errand > 0 { 0.1 } else { effort }, 6.0, dt)
+        if m.errand == 0 && s.mode == MOVING && s.z < 1.0 && !posting(g) {
+            wipe(mut ice, s.x + m.x, s.y + m.y, half, 0.3 + v * 0.05, 0.3 + v * 0.05, 1.0 - (-2.6 * m.work * dt).exp())
+        }
+        g.crew[i] = m
+        if s.mode == MOVING { special(mut g, mut c, i, v) }
+    }
+    // The rest of the village lays one broad, gentle road well ahead.
+    let extra = st.crowd - 1.0 - n.to_f64()
+    if extra > 0.0 && s.mode == MOVING && !posting(g) {
+        let wide = if g.form == FORM_VEE { 0.9 } else if g.form == FORM_LINE { 3.2 } else { 1.7 }
+        let k = 0.05 * extra * (if calling { 2.0 } else { 1.0 })
+        wipe(mut ice, s.x, s.y + 9.0 + v * 0.25, wide, 1.0 + v * 0.06, 1.0 + v * 0.06, 1.0 - (-k * (0.6 + 0.4 * st.crew.sqrt()) * dt * 2.6).exp())
+    }
+}
+
+pub fn busy(g: Game, i: u64) -> bool { g.crew[i].errand > 0 }
+/// Two people never set off for the same bell.
+pub fn free_errand(g: Game, i: u64, errand: u64) -> bool {
+    for j in 0..i { if g.crew[j].here == 1 && g.crew[j].errand == errand { return false } }
+    true
+}
+
+pub fn special(mut g: Game, mut c: Course, i: u64, v: f64) {
+    let m = g.crew[i]
+    let s = g.stones[0]
+    if i == FOLK_VICAR && v < 3.2 && s.z <= 0.0 && m.wait <= 0.0 && !has(g, UP_ON_YOUR_WORD) && g.hymns < (if has(g, UP_TWO_HYMNS) { 2 } else { 1 }) {
+        m.wait = 3.0
+        g.hymns += 1
+        m.t = 0.0
+        s.vy += g.launch * 0.36
+        emit(mut g, EV_SPECIAL, s.x, s.y, v, i)
+    }
+    if i == FOLK_BAILIFF && m.wait <= 0.0 && s.z <= 0.0 && g.since > 2.5 {
+        m.wait = 6.5
+        m.t = 0.0
+        s.vy += lift_of(g, s, 0.12 * (if has(g, UP_BORED_GOAT) { 1.0 + lower(2.0, g.untouched * 0.2) } else { 1.0 }))
+        emit(mut g, EV_SPECIAL, s.x, s.y, v, i)
+    }
+    g.crew[i] = m
+    g.stones[0] = s
+    if i == FOLK_ANDERS {
+        // Whatever is in the road stops being in the road.
+        let j = first_from(c, s.y + 1.0)
+        while j < c.count && c.things[j].y < s.y + m.y + 2.0 {
+            let t = c.things[j]
+            if t.state == 0 && (t.kind == HUT || t.kind == MOUND || t.kind == SNOWMAN) && (t.x - s.x).abs() < t.r + 1.0 && t.y > s.y + 1.5 {
+                touch(mut g, mut c, j, 0.8)
+                c.things[j].state = 9
+                g.crew[i].t = 0.0
+                if has(g, UP_OVERARM) { light_fuses(mut g, mut c, j, 16.0, 6) }
+            }
+            j += 1
+        }
+    }
+}
+
+/// Shout. Doubles what the crew does for a few seconds.
+pub fn call(mut g: Game) -> bool {
+    if g.breath < 1.0 || crew_size(g) < 2 || g.phase != SLIDING { return false }
+    g.breath = 0.0
+    if working(g) && g.favour > 0 && no_noise(g.favour - 1) { slip_up(mut g) }
+    g.calling = g.stats.call
+    let s = g.stones[0]
+    if g.stats.shout > 0.0 { s.vy += lift_of(g, s, g.stats.shout) }
+    let vicar = g.crew[FOLK_VICAR]
+    if vicar.here == 1 && has(g, UP_ON_YOUR_WORD) && g.hymns == 0 && s.z <= 0.0 && !posting(g) {
+        // He has been waiting for this. The later you leave it, the more he gives.
+        g.hymns = 1
+        s.vy += g.launch * 0.8 * bound(1.1 - mag(s.vx, s.vy) / upper(1.0, g.launch), 0.0, 1.0) * mix(0.55, 1.0, g.fresh)
+        g.crew[FOLK_VICAR].t = 0.0
+        emit(mut g, EV_SPECIAL, s.x, s.y, s.vy, FOLK_VICAR)
+    }
+    g.stones[0] = s
+    emit(mut g, EV_CALL, s.x, s.y, g.stats.call, 0)
+    true
+}

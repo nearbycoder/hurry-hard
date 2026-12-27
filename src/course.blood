@@ -1,0 +1,274 @@
+namespace sim
+
+// The shape of the fjord and what stands on it. A winter is a seed and a rule:
+// the same pair always freezes into the same course.
+pub const NARROWS: f64 = 1000.0
+pub const GLACIER: f64 = 3500.0
+pub const SHORE: f64 = 7500.0
+pub const OVER_SKERRY: f64 = 11000.0
+pub const SUMMIT: f64 = 190.0
+
+/// How far the ice holds in the n-th winter. Each one is colder than the last.
+pub fn ice_edge(winter: u64) -> f64 {
+    let edge: [f64; 7] = [NARROWS - 1.3, 2300.0, GLACIER - 8.0, 4900.0, 6250.0, SHORE + 70.0, 9320.0]
+    if winter < 7 { edge[winter] } else { OVER_SKERRY - 2.0 }
+}
+
+@derive(Copy)
+pub struct Lane {
+    // Centre line, its slope, half width, ice height and its slope.
+    x: f64
+    dx: f64
+    w: f64
+    h: f64
+    dh: f64
+}
+
+pub fn half_width(y: f64) -> f64 {
+    let w = 13.5 - 4.0 * ease(y, 980.0, 1080.0) + 2.5 * ease(y, 3380.0, 3480.0)
+    w + 2.0 * ease(y, 7450.0, 7560.0) + 1.3 * (y * 0.0171).sin() * ease(y, 60.0, 160.0)
+}
+
+/// Height of the ice. Sea level except for the long run down the glacier.
+pub fn height(y: f64) -> f64 {
+    if y <= GLACIER || y >= SHORE { return 0.0 }
+    let span = SHORE - GLACIER
+    let u = (y - GLACIER) / span
+    // Chutes, shelves and a rise after each one, so that pace still matters.
+    let fall = u - 2.2 * (u * 2.0 * PI * 6.0).sin() / (2.0 * PI * 6.0)
+    SUMMIT * (1.0 - fall) * ease(y, GLACIER, GLACIER + 6.0)
+}
+
+pub fn lane(c: Course, y: f64) -> Lane {
+    let x: f64 = 0.0
+    let dx: f64 = 0.0
+    let on = ease(y, 40.0, 240.0)
+    for i in 0..4u64 {
+        x += c.amp[i] * (c.wave[i] * y + c.phase[i]).sin()
+        dx += c.amp[i] * c.wave[i] * (c.wave[i] * y + c.phase[i]).cos()
+    }
+    let h = height(y)
+    Lane { x: x * on, dx: dx * on, w: half_width(y), h, dh: (height(y + 0.5) - height(y - 0.5)) }
+}
+
+/// Insert in order of y. Patterns only reach a few metres back, so this is short.
+pub fn place(mut c: Course, t: Thing) {
+    if c.count >= THINGS { return }
+    let i = c.count
+    while i > 0 && c.things[i - 1].y > t.y {
+        c.things[i] = c.things[i - 1]
+        i -= 1
+    }
+    c.things[i] = t
+    c.count += 1
+}
+
+/// Put something at u across the lane (-1 to 1) and y along it.
+pub fn put(mut c: Course, kind: u64, u: f64, y: f64, r: f64, face: f64, which: u64) {
+    let l = lane(c, y)
+    place(mut c, Thing { kind, x: l.x + u * l.w, y, r, face, which })
+}
+
+// Each pattern is a small idea that suggests a line, not a scatter of objects.
+// `s` is the side it leans to and `gap` stretches it for faster stretches.
+pub fn bell_arc(mut c: Course, y: f64, s: f64, gap: f64) -> f64 {
+    for i in 0..5u64 {
+        let u = i.to_f64() / 4.0
+        put(mut c, BELL, s * (0.05 + 0.6 * (u * PI).sin()), y + i.to_f64() * 9.0 * gap, 1.3, 0.0, i)
+    }
+    40.0 * gap
+}
+
+pub fn lantern_slalom(mut c: Course, y: f64, s: f64, gap: f64) -> f64 {
+    for i in 0..4u64 {
+        let way = if i % 2 == 0 { s } else { -s }
+        put(mut c, LANTERN, way * 0.32, y + i.to_f64() * 13.0 * gap, 0.7, 0.0, i)
+        if i > 0 { put(mut c, BELL, 0.0, y + (i.to_f64() - 0.5) * 13.0 * gap, 1.3, 0.0, i) }
+    }
+    46.0 * gap
+}
+
+pub fn seal_beach(mut c: Course, y: f64, s: f64, gap: f64) -> f64 {
+    put(mut c, SEAL, s * 0.35, y, 1.15, s * 0.7, 0)
+    put(mut c, SEAL, -s * 0.2, y + 12.0 * gap, 1.15, -s * 0.5, 1)
+    put(mut c, BARREL, s * 0.55, y + 20.0 * gap, 0.6, 0.0, 0)
+    put(mut c, SEAL, s * 0.5, y + 27.0 * gap, 1.15, s, 2)
+    34.0 * gap
+}
+
+pub fn hut_corner(mut c: Course, y: f64, s: f64, gap: f64) -> f64 {
+    put(mut c, HUT, s * 0.42, y, 1.75, 0.0, 0)
+    put(mut c, BARREL, s * 0.75, y + 4.0, 0.6, 0.0, 0)
+    put(mut c, BARREL, s * 0.12, y + 10.0 * gap, 0.6, 0.0, 1)
+    put(mut c, BELL, -s * 0.45, y + 17.0 * gap, 1.3, 0.0, 1)
+    put(mut c, BELL, -s * 0.62, y + 26.0 * gap, 1.3, 0.0, 2)
+    30.0 * gap
+}
+
+pub fn skittles(mut c: Course, y: f64, s: f64, gap: f64) -> f64 {
+    let n: u64 = 0
+    for row in 0..4u64 {
+        for i in 0..row + 1 {
+            let across = (i.to_f64() - row.to_f64() * 0.5) * 1.75
+            let l = lane(c, y)
+            let at = y + row.to_f64() * 1.7
+            place(mut c, Thing { kind: SNOWMAN, x: l.x + s * 0.25 * l.w + across, y: at, r: 0.55, which: n })
+            n += 1
+        }
+    }
+    16.0 * gap
+}
+
+pub fn crack_and_bells(mut c: Course, y: f64, s: f64, gap: f64) -> f64 {
+    // r is half the length across, face the slant.
+    put(mut c, CRACK, s * 0.2, y, 9.0, s * 0.18, 0)
+    put(mut c, BELL, s * 0.05, y + 7.0 * gap, 1.3, 0.0, 2)
+    put(mut c, BELL, s * 0.12, y + 14.0 * gap, 1.3, 0.0, 3)
+    put(mut c, LANTERN, s * 0.2, y + 21.0 * gap, 0.7, 0.0, 0)
+    24.0 * gap
+}
+
+pub fn bank_shot(mut c: Course, y: f64, s: f64, gap: f64) -> f64 {
+    put(mut c, MOUND, s * 0.05, y, 2.1, 0.0, 0)
+    put(mut c, BELL, s * 0.62, y + 6.0, 1.3, 0.0, 0)
+    put(mut c, BELL, s * 0.3, y + 16.0 * gap, 1.3, 0.0, 2)
+    put(mut c, BELL, -s * 0.05, y + 26.0 * gap, 1.3, 0.0, 4)
+    30.0 * gap
+}
+
+pub fn ramp_run(mut c: Course, y: f64, s: f64, gap: f64) -> f64 {
+    put(mut c, RAMP, s * 0.18, y, 1.7, 0.0, 0)
+    put(mut c, BARREL, s * 0.18, y + 26.0 * gap, 0.6, 0.0, 0)
+    put(mut c, BARREL, s * 0.3, y + 29.0 * gap, 0.6, 0.0, 1)
+    put(mut c, BARREL, s * 0.06, y + 29.0 * gap, 0.6, 0.0, 2)
+    34.0 * gap
+}
+
+pub fn ice_field(mut c: Course, y: f64, s: f64, kind: u64, gap: f64) -> f64 {
+    let long = 16.0 * gap
+    put(mut c, kind, s * 0.35, y + long, 5.5, long, 0)
+    if kind == PATCH_SLUSH {
+        // Slush always leaves a clean way round, marked by bells.
+        for i in 0..3u64 { put(mut c, BELL, -s * 0.5, y + long * (0.4 + 0.6 * i.to_f64()), 1.3, 0.0, i) }
+    } else {
+        for i in 0..3u64 { put(mut c, BARREL, s * 0.35, y + long * (0.5 + 0.6 * i.to_f64()), 0.6, 0.0, i) }
+    }
+    2.0 * long
+}
+
+/// How likely each of the ten patterns is at a point along the fjord.
+pub fn weight(c: Course, pattern: u64, y: f64) -> f64 {
+    let base: [f64; 10] = [3.0, 1.6, 1.3, 1.5, 1.0, 1.2, 1.4, 0.9, 1.4, 1.0]
+    let w = base[pattern]
+    // New ideas arrive one at a time along the first run.
+    let since: [f64; 10] = [0.0, 60.0, 110.0, 190.0, 300.0, 420.0, 520.0, 700.0, 1000.0, 1000.0]
+    if y < since[pattern] { return 0.0 }
+    if c.rule == RULE_BELLS && (pattern == 0 || pattern == 1) { w *= 3.0 }
+    if c.rule == RULE_SEALS && pattern == 2 { w *= 6.0 }
+    if c.rule == RULE_SKITTLES && pattern == 4 { w *= 7.0 }
+    if c.rule == RULE_BROKEN && (pattern == 5 || pattern == 7) { w *= 4.0 }
+    if c.mods % 2 == 1 && pattern == 4 { w *= 4.0 }
+    if c.mods / 2 % 2 == 1 && pattern == 8 { w *= 3.0 }
+    if c.mods / 4 % 2 == 1 && pattern == 7 { w *= 3.5 }
+    w
+}
+
+pub fn choose(c: Course, mut seed: u64, y: f64, last: u64) -> u64 {
+    let total: f64 = 0.0
+    for i in 0..10u64 {
+        if i != last { total += weight(c, i, y) }
+    }
+    let r = random(mut seed) * total
+    for i in 0..10u64 {
+        if i == last { continue }
+        r -= weight(c, i, y)
+        if r <= 0.0 { return i }
+    }
+    0
+}
+
+pub fn patch_for(c: Course, mut seed: u64, y: f64) -> u64 {
+    let r = random(mut seed)
+    if c.mods / 2 % 2 == 1 && r < 0.75 { return PATCH_BLACK }
+    if y > SHORE { return if r < 0.6 { PATCH_BLACK } else { PATCH_SINGING } }
+    if y > GLACIER { return if r < 0.45 { PATCH_SINGING } else if r < 0.75 { PATCH_FROST } else { PATCH_BLACK } }
+    if r < 0.4 { PATCH_BLACK } else if r < 0.75 { PATCH_FROST } else { PATCH_SINGING }
+}
+
+pub fn freeze(mut c: Course, seed: u64, rule: u64, mods: u64) {
+    c.seed = seed
+    c.rule = rule
+    c.mods = mods
+    c.count = 0
+    let s = 1 + (seed * 7919 + rule * 104729) % 2147483000
+    for _ in 0..6u64 { let _r = random(mut s) }
+    let bend = if rule == RULE_CROOKED { 1.75 } else { 1.0 }
+    let amps: [f64; 4] = [21.0, 10.0, 4.6, 1.7]
+    let lengths: [f64; 4] = [930.0, 540.0, 310.0, 187.0]
+    for i in 0..4u64 {
+        c.amp[i] = amps[i] * bend * between(mut s, 0.75, 1.15)
+        c.wave[i] = 2.0 * PI / (lengths[i] * between(mut s, 0.9, 1.12))
+        c.phase[i] = between(mut s, 0.0, 2.0 * PI)
+    }
+    // The first seconds are always the same promise: bells, dead ahead.
+    put(mut c, BELL, 0.0, 26.0, 1.3, 0.0, 0)
+    put(mut c, BELL, 0.05, 36.0, 1.3, 0.0, 1)
+    put(mut c, BELL, 0.13, 46.0, 1.3, 0.0, 2)
+    let y: f64 = 62.0
+    let last: u64 = 0
+    while y < OVER_SKERRY - 420.0 {
+        // Nothing stands near the gates between one act and the next.
+        if near_gate(y) {
+            y += 12.0
+            continue
+        }
+        let gap = 1.0 + 0.9 * ease(y, 700.0, 4200.0)
+        let lean = side(mut s)
+        let p = choose(c, mut s, y, last)
+        last = p
+        let used = if p == 0 { bell_arc(mut c, y, lean, gap) }
+            else if p == 1 { lantern_slalom(mut c, y, lean, gap) }
+            else if p == 2 { seal_beach(mut c, y, lean, gap) }
+            else if p == 3 { hut_corner(mut c, y, lean, gap) }
+            else if p == 4 { skittles(mut c, y, lean, gap) }
+            else if p == 5 { crack_and_bells(mut c, y, lean, gap) }
+            else if p == 6 { bank_shot(mut c, y, lean, gap) }
+            else if p == 7 { ramp_run(mut c, y, lean, gap) }
+            else if p == 8 { ice_field(mut c, y, lean, patch_for(c, mut s, y), gap) }
+            else { ice_field(mut c, y, lean, PATCH_SLUSH, gap) }
+        y += used + between(mut s, 8.0, 17.0) * gap
+    }
+}
+
+pub fn near_gate(y: f64) -> bool {
+    (y > NARROWS - 75.0 && y < NARROWS + 40.0) || (y > GLACIER - 90.0 && y < GLACIER + 70.0) || (y > SHORE - 70.0 && y < SHORE + 50.0)
+}
+
+/// First thing at or beyond y.
+pub fn first_from(c: Course, y: f64) -> u64 {
+    let lo: u64 = 0
+    let hi = c.count
+    while lo < hi {
+        let mid = (lo + hi) / 2
+        if c.things[mid].y < y { lo = mid + 1 } else { hi = mid }
+    }
+    lo
+}
+
+// Rules for a winter, chosen at the thaw.
+/// Plain Winter | An honest freeze. Nobody's idea of trouble.
+pub const RULE_PLAIN: u64 = 0
+/// Bell Winter | Three times the bells and lanterns. Chains last half as long again.
+pub const RULE_BELLS: u64 = 1
+/// Seal Winter | The colony came early. Seals everywhere, and they shove twice as hard.
+pub const RULE_SEALS: u64 = 2
+/// Crooked Winter | The fjord bends hard. Snowbanks throw the stone on instead of slowing it.
+pub const RULE_CROOKED: u64 = 3
+/// Black Winter | Hard black ice. Everything runs further and hardly anything curls.
+pub const RULE_BLACK: u64 = 4
+/// Skittle Winter | The children have been building snowmen. Hundreds of them.
+pub const RULE_SKITTLES: u64 = 5
+/// Broken Winter | Cracks and ramps. Time in the air pays double.
+pub const RULE_BROKEN: u64 = 6
+/// Long Memory | Last winter's stones froze in where they lay, and hit twice as hard.
+pub const RULE_MEMORY: u64 = 7
