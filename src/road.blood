@@ -5,7 +5,7 @@ namespace sim
 // has to be lit again: from every hack there is, and close enough to touch.
 pub const LAMPS: u64 = 8
 pub const ROAD_LIT: u64 = 255
-pub const LAMP_NEAR: f64 = 3.0
+pub const LAMP_NEAR: f64 = 4.5
 
 pub fn lamp_y(i: u64) -> f64 {
     let y: [f64; 8] = [460.0, 1440.0, 2420.0, 4080.0, 5980.0, 7180.0, 8300.0, 9880.0]
@@ -42,14 +42,15 @@ pub fn light_road(mut g: Game, c: Course, before: f64) {
     let s = g.stones[0]
     let n = dark_lamp(g, before)
     if n == 0 || lamp_y(n - 1) > s.y { return }
-    if (s.x - lamp_x(c, n - 1)).abs() > LAMP_NEAR + 1.7 * g.dark.to_f64() {
+    if (s.x - lamp_x(c, n - 1)).abs() > LAMP_NEAR + 3.0 * g.dark.to_f64() {
         // Missed. Next time somebody leans out a little further with it.
         g.dark += 1
         emit(mut g, EV_DARK, lamp_x(c, n - 1), lamp_y(n - 1), s.x - lamp_x(c, n - 1), n - 1)
         return
     }
-    g.dark = 0
     g.road += bit(n - 1)
+    // The help stays until the one that was missed is lit.
+    if dark_lamp(g, 0.0) == 0 || dark_lamp(g, 0.0) > n { g.dark = 0 }
     g.prize = upper(20.0, g.best_purse * 0.5)
     g.herring += g.prize
     g.earned += g.prize

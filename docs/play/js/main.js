@@ -504,7 +504,7 @@ async function begin() {
   input = new Input($('view'), act, options)
   needle = dial($('measure').querySelector('svg'))
   const m = $('measure').querySelector('button')
-  m.onpointerdown = e => { m.setPointerCapture(e.pointerId); m._a = null }
+  m.onpointerdown = e => { try { m.setPointerCapture(e.pointerId) } catch {} m._a = null }
   m.onpointermove = e => { if (!e.buttons) return; const r = m.getBoundingClientRect(), a = Math.atan2(e.clientY - r.top - r.height / 2, e.clientX - r.left - r.width / 2); if (m._a !== null) turnMeasure(Math.atan2(Math.sin(a - m._a), Math.cos(a - m._a))); m._a = a }
   $('bMenu').onclick = () => act.menu(); $('bShop').onclick = () => act.shop(); $('bAuto').onclick = () => act.auto(); $('bLast').onclick = lastThrow
   $('bShout').onpointerdown = e => { e.preventDefault(); act.shout() }; $('bShout').onclick = e => { if (!e.detail) act.shout() }
