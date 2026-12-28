@@ -16,7 +16,7 @@ function put(n, i, x, y, k, ax = .5, ay = .62, turn = 0, alpha = 1) {
   const im = fetchArt(n), [m, w, h, cols] = cells[n]
   if (!im.complete || !im.naturalWidth) return
   i = ((i | 0) % m + m) % m
-  ctx.save(); ctx.globalAlpha = alpha; ctx.translate(x, y); if (turn) ctx.rotate(turn)
+  ctx.save(); ctx.globalAlpha *= alpha; ctx.translate(x, y); if (turn) ctx.rotate(turn)
   ctx.drawImage(im, i % cols * w, (i / cols | 0) * h, w, h, -w * k * ax, -h * k * ay, w * k, h * k); ctx.restore()
 }
 const shade = (x, y, r, a = .34) => { ctx.fillStyle = `rgba(2,10,20,${a})`; ctx.beginPath(); ctx.ellipse(x, y, r, r * .5, 0, 0, 7); ctx.fill() }
@@ -94,7 +94,7 @@ function wipe(x, y, r, much) {
 
 // ---- the lie of the page ---------------------------------------------------------
 const house = $('#play'), rings = $('.rings')
-let button = [0, 0], hog = 0
+let button = [0, 0], hog = 0, words = [], veil = 1
 function lay() {
   W = document.documentElement.clientWidth; H = innerHeight; long = document.documentElement.scrollHeight; dpr = Math.min(devicePixelRatio || 1, 2)
   S = W < 900 ? .62 : clamp(W / 1500, .74, 1)
@@ -107,6 +107,7 @@ function lay() {
     const [t, h] = box(s), narrow = W < 900, x = narrow ? .5 : +s.dataset.lane; lanes.push([t + h * .5, x])
     for (const [i, d] of (s.dataset.things?.split(' ') ?? []).entries()) { const [kind, at, side] = d.split(':'), id = t.toFixed(0).length + kind + lanes.length + i, y = narrow ? t + (i % 2 ? h - 46 : 40) : t + h * at; things.push(Object.assign(rung.get(id) ?? { id, kind, t: 9, off: 0 }, { y, side: +side })) }
   }
+  words = [...document.querySelectorAll('main > section:not(.hero):not(.house) :is(h2, p)')].map(e => { const r = e.getBoundingClientRect(); return [r.left, r.top + scrollY, r.right, r.bottom + scrollY] })
   const r = box(rings); button = [W / 2, r[0] + r[1] / 2]; hog = button[1] - H * .86
 }
 const laneAt = y => { let i = 0; while (i < lanes.length - 2 && lanes[i + 1][0] < y) i++; const [a, x] = lanes[i], [b, z] = lanes[i + 1] ?? lanes[i]; return W * lerp(x, z, ease((y - a) / Math.max(1, b - a))) }
@@ -163,6 +164,8 @@ function step(dt) {
     if (t.t > 2 && !t.down && Math.abs(stone.y - t.y) < 26 + Math.abs(stone.vy) * dt && Math.abs(stone.vy) > 30 && Math.abs(stone.x - t.x) < 120 * S) bump(t)
     if (t.kind === 'seal') { const go = t.moved ? t.side * 120 * S : 0; t.off += (go - t.off) * (1 - Math.exp(-2.5 * dt)) }
   }
+  // Under the ice while there is something to read on top of it.
+  const read = words.some(([a, b, c, d]) => c > stone.x - 50 * S && a < stone.x + 95 * S && d > stone.y - 55 * S && b < stone.y + 75 * S); veil += ((read ? .22 : 1) - veil) * (1 - Math.exp(-9 * dt))
   cheer = Math.max(0, cheer - dt)
   for (const c of crowd) { c.y += c.v * dt; c.p += dt * 2; wipe(c.x, c.y, 34 * S, dt * 5) } if (crowd.length && crowd.every(c => c.y > scrollY + H + 300)) crowd.length = 0
   if (old) { old.y += 520 * dt; old.x = laneAt(old.y) + Math.sin(old.y * .002) * 60 - 150 * S; old.roll += dt * 3; if (old.y > scrollY + H + 200) old = null }
@@ -190,12 +193,14 @@ function draw() {
     if (t.kind === 'seal') { shade(t.x, t.y + 6, 78 * S); put('seal', 0, t.x, t.y, k * .95, .5, .55, Math.sin(t.t * 7) * Math.exp(-t.t * 2) * .05) }
     if (t.kind === 'snowman') { shade(t.x, t.y, 48 * S); put('snowman', 0, t.x, t.y, k, .5, .8, t.down ? ease(t.t * 2.2) * 1.45 * t.side : 0) }
   }])
-  if (vis(stone.y)) all.push([stone.y, () => { const k = S * .6; shade(stone.x, stone.y + 10 * S, 54 * S, .5); ctx.save(); ctx.translate(stone.x, stone.y + 34 * S); ctx.scale(1, -.8); put('stone', stone.roll * 3.82, 0, -34 * S, k, .5, .6, 0, .16); ctx.restore(); put('stone', stone.roll * 3.82, stone.x, stone.y, k, .5, .6) }])
+  if (vis(stone.y)) all.push([stone.y, () => { const k = S * .6; ctx.save(); ctx.globalAlpha = veil; shade(stone.x, stone.y + 10 * S, 54 * S, .5); ctx.save(); ctx.translate(stone.x, stone.y + 34 * S); ctx.scale(1, -.8); put('stone', stone.roll * 3.82, 0, -34 * S, k, .5, .6, 0, .16); ctx.restore(); put('stone', stone.roll * 3.82, stone.x, stone.y, k, .5, .6) ; ctx.restore() }])
   if (vis(una.y)) all.push([una.y - 40, () => {
+    ctx.save(); ctx.globalAlpha = veil
     const k = S * .66
     if (cheer) put('unacheer', cheer * 11, una.x + 36, una.y, k, .5, .8)
     else if (una.out > .25) { shade(una.x + 36 * S, una.y, 34 * S, .3); put('unastand', 0, una.x + 40 * S, una.y, k, .5, .74) }
     else { shade(una.x + 34 * S, una.y - 34 * S, 38 * S, .3); put('una', una.phase * 12, una.x, una.y, k, .44, .73) }
+    ctx.restore()
   }])
   for (const c of crowd) all.push([c.y - 30, () => put(c.who, c.p * 10, c.x, c.y, S * .72, .44, .73)])
   if (old) all.push([old.y, () => { shade(old.x, old.y + 10, 54 * S, .4); put('old', old.roll * 3.82, old.x, old.y, S * .6, .5, .6, 0, .9) }])
