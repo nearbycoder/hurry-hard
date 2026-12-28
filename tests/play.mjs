@@ -7,8 +7,12 @@
 // The page is the real one and so is everything the player does to it: mouse,
 // touch, keys, or a stand-in gamepad.  Its clock is not.  The script steps it a
 // thirtieth of a second at a time, so two hours of play pass in a few minutes,
-// and only one frame in DRAW is drawn.  What it proves is that the game can be
-// finished by hand from an empty save; how fast frames come is tests/frames.mjs.
+// and only one frame in DRAW is drawn.  The player reads the game's own state to
+// know what lies ahead, so it says nothing about how hard the game is to read.
+// Touch goes through Chromium's own input; WebKit and Firefox have no such door,
+// so there drags are pointer events made in the page.  What it proves is that
+// the game can be finished from an empty save with that kind of input; how fast
+// frames come is tests/frames.mjs.
 //
 //   KIND     mouse, touch, keys or pad                               mouse
 //   SIZE     the window, WIDTHxHEIGHT                                1280x720
