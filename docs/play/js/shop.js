@@ -251,7 +251,7 @@ export class Shop {
 
   spring() {
     const { sim } = this, { g, s } = sim
-    this.list.append($('p', 'lead', s.can_thaw ? `Let the ice go and Gran gets <b>${s.due} stitches</b> for the gansey. What the village has learned stays. What it has practised, and the herring, does not.` : 'Stay out a little longer. Six throws and 350 metres make a winter worth remembering.'))
+    this.list.append($('p', 'lead', s.can_thaw ? `Let the ice go and Gran gets <b>${s.due} ${s.due === 1 ? 'stitch' : 'stitches'}</b> for the gansey. What the village has learned stays. What it has practised, and the herring, does not.` : 'Stay out a little longer. Six throws and 350 metres make a winter worth remembering.'))
     this.list.append($('p', 'lead small', `This winter is <b>${rules[g.rule].name}</b>. The ice holds for ${Math.round(sim.edge()).toLocaleString('en-GB')} m${g.winter < 7 ? `. Next winter it could hold for ${Math.round(sim.edge(g.winter + 1)).toLocaleString('en-GB')} m` : ''}.`))
     if (sim.edge(g.winter + 1) > sim.edge() && g.answers < C.MATCHES && g.winter + 1 > [1, 2, 4, 6][g.answers]) this.list.append($('p', 'lead small', '<b>But Over Skerry still have a rope across.</b> Answer their stone first, or it will stop where it stops now.'))
     if (s.can_thaw) {
@@ -270,6 +270,11 @@ export class Shop {
     const { sim } = this, { g } = sim
     const unit = [v => `${v} links`, v => `${Math.round(v).toLocaleString('en-GB')} m`, v => `${v.toFixed(1)} m away`, v => `${Math.round(v)} m`, v => `${v} things`]
     if (!g.ended) this.list.append($('p', 'lead small', `<b>${this.sim.s.rosettes} ${this.sim.s.rosettes === 1 ? 'rosette' : 'rosettes'} on the wall.</b> ${g.answers < C.MATCHES ? `Over Skerry want to see ${this.sim.s.rosettes_due} before the next match.` : `The last throw needs ${this.sim.s.rosettes_due}.`} Any colour counts. The first pays a stitch and some goodwill, and silver and gold each pay another stitch.`))
+    else {
+      // What is left once the story is told.
+      const up = trials.filter(t => g.medals[t.id]).length, gold = trials.filter(t => g.medals[t.id] === 3).length, knit = stitches.filter(k => this.sim.s.chart[k.id].state === 4).length, all = trials.length + stitches.length, full = up + knit === all
+      this.list.append($('p', 'lead small', full ? `<b>That’s everything.</b> The wall is full and the gansey is finished. ${gold} of ${trials.length} rosettes are gold, if you want something to do.` : `<b>${Math.floor((up + knit) / all * 100)}% done.</b> ${up} of ${trials.length} rosettes on the wall, any colour, and ${knit} of ${stitches.length} pieces knitted.`))
+    }
     let shut = 0
     for (const t of trials) {
       if (!this.sim.s.trials[t.id]) { shut++; continue }
@@ -285,7 +290,7 @@ export class Shop {
   refresh() {
     if (!this.open) return
     const { g, s } = this.sim
-    this.purse.textContent = this.tab === 'asks' ? `${s.goodwill} goodwill` : this.tab === 'gansey' || this.tab === 'spring' ? `${g.stitches} stitches` : `${num(g.herring)} herring`
+    this.purse.textContent = this.tab === 'asks' ? `${s.goodwill} goodwill` : this.tab === 'gansey' || this.tab === 'spring' ? `${g.stitches} ${g.stitches === 1 ? 'stitch' : 'stitches'}` : `${num(g.herring)} herring`
     const big = this.best()
     for (const b of this.tabsEl.children) {
       const t = tabs.find(x => x[0] === b.dataset.tab), id = t[0]
