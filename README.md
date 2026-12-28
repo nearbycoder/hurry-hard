@@ -59,7 +59,7 @@ npm run catalogue             # tools/catalogue.py -> src/catalogue.blood
 | --- | --- |
 | `src` | The simulation: ice, stones, crew, economy, story, saves |
 | `docs` | The site. The game is in `docs/play` |
-| `tests` | Simulated players who finish the game, proof that every upgrade works, save tests, a scan of the shaders |
+| `tests` | Simulated players who finish the game, proof that every upgrade works, save tests, a scan of the shaders, a check that nothing on screen overlaps |
 | `tools` | Build scripts, the upgrade table and the code that sculpts the models |
 | `studio` | Films the trailer, the clips and the screenshots from the real game, and mixes the sound |
 

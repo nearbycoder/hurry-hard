@@ -156,7 +156,7 @@ function guide(dt) {
 function chips() {
   const { g } = sim, box = $('kit'), s = sim.shop(), list = []
   $('bAuto').hidden = !canAuto()
-  $('bAuto').lastElementChild.textContent = ['You sweep', 'Village sweeps', 'Village plays'][ui.auto]
+  $('bAuto').title = $('bAuto').lastElementChild.textContent = ['You sweep', 'Village sweeps', 'Village plays'][ui.auto]
   $('bAuto').ariaPressed = ui.auto > 0
   $('bShop').hidden = !shop.pages(s).length || g.throws < 1 || g.trial > 0 || g.finale > 0 || g.matched > 0
   if (g.phase !== C.READY || g.trial || g.finale || g.matched) return box.replaceChildren()
