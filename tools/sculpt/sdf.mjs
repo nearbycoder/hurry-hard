@@ -184,6 +184,7 @@ export function carve(model) {
   for (const L0 of model.layers) {
     const L = L0
     const f = field(L), { verts, tris } = nets(L, f), base = out.pos.length / 3, all = groups[L.group]
+    const whole = p => { let d = 1e9; for (const s of L.prims) d = smin(d, s.d(p), s.k); return d }
     const world = p => { let d = 1e9; for (const g of all) d = min(d, g(p)); return d }
     const grad = (p, e) => norm([f([p[0] + e, p[1], p[2]]) - f([p[0] - e, p[1], p[2]]), f([p[0], p[1] + e, p[2]]) - f([p[0], p[1] - e, p[2]]), f([p[0], p[1], p[2] + e]) - f([p[0], p[1], p[2] - e])])
     for (const v of verts) {
@@ -194,7 +195,8 @@ export function carve(model) {
       for (const [h, w] of [[.02, .30], [.05, .28], [.11, .24], [.22, .18]]) occ += w * clamp((h - world(p.map((x, i) => x + g[i] * h))) / h)
       // Whichever shape is nearest names the material; every near shape shares the bones.
       let best = null, bd = 1e9; const ds = L.prims.map(s => { const q = s.d(p); if (q < bd - 1e-5) { bd = q; best = s } return q })
-      const inside = L.cuts.find(c => c.col && c.d(p) < L.cell * .45), own = inside ?? best
+      // A cut's colour starts below the rim, so it never runs out over the skin.
+      const inside = L.cuts.find(c => c.col && c.d(p) < L.cell * .45 && whole(p) < -L.cell * .6), own = inside ?? best
       const weights = {}
       L.prims.forEach((s, i) => { const w = exp(-(ds[i] - bd) / .022); if (w > .02) for (const [b, q] of typeof s.bone === 'function' ? s.bone(p) : [[s.bone ?? model.bones[0]?.name, 1]]) weights[b] = (weights[b] ?? 0) + w * q })
       const top = Object.entries(weights).sort((a, b) => b[1] - a[1]).slice(0, 4), sum = top.reduce((a, b) => a + b[1], 0) || 1
