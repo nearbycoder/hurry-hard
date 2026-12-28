@@ -68,6 +68,6 @@ To make the trailer again: `npm i`, `npx playwright install chromium`,
 
 ## Licences
 
-The code is MIT. Pictures, sound, video and story are CC BY 4.0. Voices, music,
-effects and icons were generated with AI tools and the code was written by
-Claude. [CREDITS.md](CREDITS.md) says exactly which tool made what.
+The code is [MIT](LICENSE). Pictures, models, sound, video and story are
+[CC BY 4.0](LICENSE-MEDIA.md). Voices, music, effects and icons were generated
+with AI tools and the code was written by Claude. [CREDITS.md](CREDITS.md) says exactly which tool made what.

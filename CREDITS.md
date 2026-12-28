@@ -19,7 +19,8 @@ measuring it.
 ## Licences
 
 - **Code**: MIT, see [LICENSE](LICENSE).
-- **Media and story text**: [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+- **Media and story text**: [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/),
+  see [LICENSE-MEDIA.md](LICENSE-MEDIA.md).
   Credit "Hurry Hard by nearbycoder" with a link to this repository.
 - **Fonts**: Londrina Solid by the Londrina Solid Authors, and Atkinson Hyperlegible Next
   by its project authors, both under the SIL Open Font License 1.1. The licences
