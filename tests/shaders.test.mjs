@@ -54,3 +54,15 @@ test('every shader reads its textures at high precision', () => {
   for (const [f, t] of makers) for (const m of t.matchAll(/`[^`]*precision \w+ float;[^`]*`/g)) assert.deepEqual(coarse(m[0], f === 'site.js' ? ['sampler2D'] : kinds), [], f)
   assert.ok(!/precision (lowp|mediump)|\b(lowp|mediump) /.test(all + makers.map(m => m[1]).join()), 'nothing asks for less')
 })
+
+// With multisampling on, a value handed over by the vertex shader can run a
+// little past its ends on thin shapes, so `1. - it` can go below nothing.
+export const overruns = src => [...src.matchAll(/(.{0,9})1\. - (?:(?:dot|length)\()?v[A-Z]\w*[^;]{0,20}/g)].filter(m => !/(max\(0\., |power\(|clamp\(|ramp\()$/.test(m[1])).map(m => m[0])
+
+test('nothing fades by an unclamped shared value', () => {
+  assert.equal(overruns('float a = 1. - vQ.x * vQ.x;').length, 1); assert.equal(overruns('a *= 1. - dot(vQ, vQ);').length, 1)
+  assert.deepEqual(overruns('float a = max(0., 1. - dot(vQ, vQ));'), [])
+  const bad = []
+  for (const file of walk(root)) for (const s of shaders(readFileSync(file, 'utf8'))) for (const f of overruns(s)) bad.push(`${file.slice(root.length)}: ${f}`)
+  assert.deepEqual(bad, [])
+})

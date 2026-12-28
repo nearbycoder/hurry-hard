@@ -21,7 +21,7 @@ const FS = /* glsl */`${FRAME}${NOISE}${SKY}
 in vec2 vQ; in vec4 vC; in vec3 vRel; flat in float vK; out vec4 o;
 void main() {
   float r = dot(vQ, vQ); if (r > 1.) discard;
-  float a = vC.a, d = length(uEye.xyz - vRel);
+  float a = clamp(vC.a, 0., 1.), d = length(uEye.xyz - vRel);
   vec3 lit = uAmbUp.rgb * 1.1 + uSunCol.rgb * .42;
   vec3 col;
   if (vK < .5) {                                                                    // powder, in ragged clumps
@@ -61,7 +61,7 @@ void main() {
 `
 const SNOW_FS = /* glsl */`${FRAME}
 in vec2 vQ; in float vA; out vec4 o;
-void main() { float a = max(0., 1. - dot(vQ, vQ)); a *= a * vA * .8; o = vec4((uAmbUp.rgb * 1.5 + uSunCol.rgb * .4) * a, a); }
+void main() { float a = max(0., 1. - dot(vQ, vQ)); a *= a * clamp(vA, 0., 1.) * .8; o = vec4((uAmbUp.rgb * 1.5 + uSunCol.rgb * .4) * a, a); }
 `
 
 const MAX = 3600

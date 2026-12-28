@@ -112,6 +112,8 @@ float motif(vec2 uv) {
 }
 void main() {
   vec3 n = unit(vN);
+  // Multisampling can read a shared value a little past its ends.
+  vec4 tint = clamp(vCol, 0., 1.);
 #ifdef MIRROR
   if (dot(vec4(vRel, 1.), uClip) < 0.) discard;
 #endif
@@ -127,8 +129,8 @@ void main() {
   if (deep > 0. && hash1(gl_FragCoord.xy + 7.) < ramp(2.7, 1.9, off) * ramp(far - 1.95, far - 2.4, deep)) discard;
 #endif
 #endif
-  vec3 base = vCol.rgb * vCol.rgb;
-  Surface s; s.color = base; s.n = n; s.rough = .8; s.metal = 0.; s.ao = vCol.a; s.through = vec3(0.); s.sheen = 0.; s.coat = 0.; s.glow = vec3(0.);
+  vec3 base = tint.rgb * tint.rgb;
+  Surface s; s.color = base; s.n = n; s.rough = .8; s.metal = 0.; s.ao = tint.a; s.through = vec3(0.); s.sheen = 0.; s.coat = 0.; s.glow = vec3(0.);
   float near = ramp(60., 8., dist);
 #ifdef SKIN
   // Everyone in the crowd has their own wool: turn the hue of cloth, not skin.
@@ -149,13 +151,13 @@ void main() {
     s.n = bump(n, vP, .55, .55 * near + .1, 0); s.n = mix(s.n, bump(s.n, vP, 2.7, .35, 0), near);
 #ifndef INST
     // Banks: wind-carved ridges, blue hollows, and the tracks of the sleds that
-    // bring the crew home. vCol.g is metres back from the ice.
+    // bring the crew home. tint.g is metres back from the ice.
     vec3 blown = vec3(vP.x + vP.z * .35, vP.y, vP.z * .26 - vP.x * .08);
     float big = texture(uNoise, vP.xz * .009).r, mid = texture(uNoise, blown.xz * .05).r, rip = texture(uNoise, blown.xz * .21).r;
     s.n = bump(s.n, blown, .055, .7 * ramp(420., 30., dist), 0); s.n = bump(s.n, blown, .23, .5 * ramp(120., 12., dist), 0);
     float hollow = ramp(.34, .66, big * .55 + mid * .45);
     s.color = mix(vec3(.42, .54, .73), vec3(.72, .80, .90), hollow) * (.86 + .26 * rip);
-    float off = vCol.g * 25.5 + (texture(uNoise, vec2(.31, vP.z * .0045)).r - .5) * 5.;
+    float off = tint.g * 25.5 + (texture(uNoise, vec2(.31, vP.z * .0045)).r - .5) * 5.;
     float d1 = min(abs(off - 6.6), abs(off - 7.5)), d2 = min(abs(off - 9.4), abs(off - 9.7)), wide = fwidth(off) + .03;
     float track = max(ramp(.13 + wide, .05, d1), .7 * ramp(.07 + wide, .02, d2)) * ramp(130., 40., dist);
     s.color *= 1. - .5 * track; s.ao *= (.55 + .45 * hollow) * (1. - .35 * track);
@@ -221,7 +223,7 @@ void main() {
     float big = tri(n, vP, .013, 0), mid = tri(n, vP, .06, 1), fine = tri(n, vP, .33, 0);
     vec3 rn = bump(bump(n, vP, .035, 1.0, 1), vP, .21, .8 * ramp(400., 40., dist), 1);
     float lie = rn.y * .62 + n.y * .5 + (big - .5) * .55 + (fine - .5) * .22;
-    float sn = ramp(.66, .78, lie + vCol.r * .74 - .37);
+    float sn = ramp(.66, .78, lie + tint.r * .74 - .37);
     vec3 rock = mix(vec3(.045, .055, .075), vec3(.15, .165, .19), mid * .7 + fine * .3);
     rock *= .75 + .5 * tri(n, vP * vec3(1., 5., 1.), .02, 0);
     s.color = mix(rock, vec3(.66, .76, .90), sn);
@@ -242,13 +244,13 @@ void main() {
     vec3 bn = bump(n, vec3(vP.x, vP.y * .22, vP.z), .045, .75, 0);
     float sn = ramp(.50, .74, bn.y + (grain - .5) * .35 + (bed - .5) * .5);
     vec3 ic = mix(uTurquoise * .20, uTurquoise * .95, ramp(.3, .72, slab * .6 + bed * .45)); ic = mix(ic, vec3(.46, .68, .80), ramp(.52, .78, grain * .7 + slab * .4) * .75);
-    s.color = mix(ic, vec3(.68, .78, .90), sn) * mix(.45, 1., vCol.a); s.n = bn; s.rough = mix(.34, .75, sn); s.coat = .35 * (1. - sn); s.through = vec3(.3, .8, .9) * (1. - sn) * .8; s.sheen = .3 * sn;
-    s.glow = uTurquoise * (1. - sn) * (.05 + .20 * ramp(.75, .35, vCol.a)) * luma(uAmbUp.rgb + uSunCol.rgb * .3);
+    s.color = mix(ic, vec3(.68, .78, .90), sn) * mix(.45, 1., tint.a); s.n = bn; s.rough = mix(.34, .75, sn); s.coat = .35 * (1. - sn); s.through = vec3(.3, .8, .9) * (1. - sn) * .8; s.sheen = .3 * sn;
+    s.glow = uTurquoise * (1. - sn) * (.05 + .20 * ramp(.75, .35, tint.a)) * luma(uAmbUp.rgb + uSunCol.rgb * .3);
   } else if (m == 26u) {
     // The frozen fall: curtains of old blue ice, white where they catch the wind.
     float fl = texture(uNoise, vec2(vP.x * .105, vP.y * .0052)).r, fi = texture(uNoise, vec2(vP.x * .41, vP.y * .017)).g, w = tri(n, vP, .06, 0);
     float c = ramp(.34, .74, fl * .66 + fi * .42);
-    s.color = mix(uTurquoise * .55, vec3(.72, .90, .98), c * (.55 + .5 * w)) * vCol.a;
+    s.color = mix(uTurquoise * .55, vec3(.72, .90, .98), c * (.55 + .5 * w)) * tint.a;
     s.n = unit(n + vec3(dFdx(fl), 0., 0.) * 0. + vec3((texture(uNoise, vec2(vP.x * .105 + .006, vP.y * .0052)).r - fl) * -9., 0., 0.));
     s.rough = mix(.16, .5, c); s.coat = .8 * (1. - c); s.through = vec3(.3, .75, .85); s.sheen = .4;
     s.glow = uTurquoise * (.10 + .22 * (1. - c)) * luma(uAmbUp.rgb + uSunCol.rgb * .3) * 1.6;
@@ -263,7 +265,7 @@ void main() {
   } else if (m == 20u) {
     vec2 q = vUV * 60.; s.color *= .8 + .2 * sin(q.x * 6.28) * sin(q.y * 6.28); s.through = vec3(.7, .6, .45); s.rough = .9; s.sheen = .3;
   } else if (m == 21u) {
-    float f = .88 + .12 * sin(uEye.w * 5. + seed * 50.); s.glow = vec3(1., .56, .2) * (2.6 * f) * (.35 + .65 * vCol.r); s.color = vec3(.02);
+    float f = .88 + .12 * sin(uEye.w * 5. + seed * 50.); s.glow = vec3(1., .56, .2) * (2.6 * f) * (.35 + .65 * tint.r); s.color = vec3(.02);
   } else if (m == 24u) {
     float sp = ramp(.45, .7, tri(n, vP, 1.3, 2)) ; s.color *= mix(.55, 1.15, sp); s.color *= .9 + .2 * tri(n, vP, .4, 0);
     s.rough = .34; s.coat = .25; s.sheen = .35; s.through = vec3(.25, .22, .2); s.n = bump(n, vP * vec3(1., .5, 1.), 3., .12 * near, 0);
