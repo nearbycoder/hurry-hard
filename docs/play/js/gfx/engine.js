@@ -167,8 +167,9 @@ export class Engine {
     // Mirror.
     const R = mirror(n, pd), meye = [0, 1, 2].map(i => R[i] * view.eye[0] + R[4 + i] * view.eye[1] + R[8 + i] * view.eye[2] + R[12 + i])
     this.writeFrame(times(vp, R), meye, this.mir, [n[0], n[1], n[2], -pd + .015])
-    ctx.bind(this.mir); gl.clear(gl.DEPTH_BUFFER_BIT); gl.frontFace(gl.CW)
+    ctx.bind(this.mir); gl.clear(gl.DEPTH_BUFFER_BIT)
     this.sky.draw(this.tex.noise)
+    gl.frontFace(gl.CW) // only once the sky is down: this turns its one triangle's back to us
     this.solidsPass('mirror', common, focus)
     gl.frontFace(gl.CCW)
     this.mir.tex[0].mip()

@@ -142,7 +142,7 @@ export class Stage {
         e.put('bellframe', x, h, ty, face, 1.6, [0, 0, .9, seed], 0, jar); e.put('bell', x, h + 3.58, ty, face, 1.7, [0, 0, .15, seed], sw)
       } else if (kind === C.LANTERN) {
         const lit = state === 1 || state === 2, gold = t.which === C.GOLD
-        e.put('lantern', x, h + (lit ? 0 : .12), ty, seed * 6, gold ? 1.3 : 1.05, [0, lit ? 1.5 : gold ? 2 : .5, .7, seed]); if (!lit) e.put('iceblock', x, h, ty, seed * 6, gold ? 1.22 : 1, [0, gold ? 1.6 : .5, 1, seed])
+        e.put('lantern', x, h + (lit ? -.3 : .12), ty, seed * 6, gold ? 1.3 : 1.05, [0, lit ? 1.5 : gold ? 2 : .5, .7, seed]); if (!lit) e.put('iceblock', x, h, ty, seed * 6, gold ? 1.22 : 1, [0, gold ? 1.6 : .5, 1, seed])
       } else if (kind === C.SNOWMAN && state === 1) {
         const f = Math.min(1, tt * 2.4), d = Math.min(tt, .7) * 5
         e.put('snowman', x + Math.sin(t.face) * d, h + Math.sin(f * 3.14) * .5, ty + Math.cos(t.face) * d, Math.PI - t.face, 1, [0, 0, 0, seed], -f * 1.5)
@@ -169,7 +169,7 @@ export class Stage {
       for (let i = 0; i < 4; i++) at('boat', (i % 2 ? 1 : -1) * (4.6 + i * .7), base + way * (12 + i * 15), i * 1.3 + .4, 1, [0, 0, 1, i * .3])
     }
     // Hacks: a lantern either side and a sled of kit.
-    for (const c of [0, 1000, 2000, 3520, 5540, 7560, 9300]) if (near(c)) { at('lantern', -.32, c + .6, 1, 1.15, [0, 1.6, .5, .3]); at('lantern', .32, c + .6, 2, 1.15, [0, 1.6, .5, .7]); at('sled', -.5, c + 1.2, .7, 1.2); at('mic', .5, c + 1.4, 3, 1.3) }
+    for (const c of [0, 1000, 2000, 3520, 5540, 7560, 9300]) if (near(c)) { at('lantern', -.32, c + .6, 1, 1.15, [0, 1.6, .5, .3], -.33); at('lantern', .32, c + .6, 2, 1.15, [0, 1.6, .5, .7], -.33); at('sled', -.5, c + 1.2, .7, 1.2); at('mic', .5, c + 1.4, 3, 1.3) }
     // The Herring Boom: logs and barrels chained from bank to bank.
     if (near(C.NARROWS) && !g.gates) {
       const l = this.lane(C.NARROWS)
@@ -198,7 +198,7 @@ export class Stage {
     // Where the ice gives out: a rope of lanterns and somebody's boat.
     const edge = this.sim.edge()
     if (!g.finale && !g.trial && !g.matched && edge < C.OVER_SKERRY - 10 && near(edge)) {
-      for (let i = -3; i <= 3; i++) at('lantern', i * .3, edge + 1.6, i, .95, [0, 1.3, .6, (i + 3) / 7])
+      for (let i = -3; i <= 3; i++) at('lantern', i * .3, edge + 1.6, i, .95, [0, 1.3, .6, (i + 3) / 7], -.27)
       at('boat', .35, edge + 9, 1.1, 1, [0, 0, .8, .2], -.25); at('boat', -.5, edge + 15, -.6, 1, [0, 0, .8, .7], -.25)
     }
   }
@@ -211,13 +211,13 @@ export class Stage {
     // The letter box, when there is a letter.
     if (g.favour && [C.FAV_POST, C.FAV_LETTERS].includes(g.favour - 1) && g.house_r && !g.matched) row(g.house_y, l => { for (const s of [-1, 1]) e.put('bunting', l.x + s * (l.w + .4), l.h, g.house_y, s > 0 ? Math.PI : 0, 1, [0, 0, .8, .3]) })
     // A match: flags either side of the house, so there is something to aim at.
-    if (g.matched) { row(g.house_y + 5, l => { for (const s of [-1, 1]) { e.put('bunting', l.x + s * (l.w - .5), l.h, g.house_y + 7, s > 0 ? Math.PI : 0, 1, [0, 0, .8, .3]); for (const q of [-6, 6]) e.put('lantern', l.x + s * 7.4, l.h, g.house_y + q, s, 1.1, [0, 1.6, .5, .4]) } }); return }
+    if (g.matched) { row(g.house_y + 5, l => { for (const s of [-1, 1]) { e.put('bunting', l.x + s * (l.w - .5), l.h, g.house_y + 7, s > 0 ? Math.PI : 0, 1, [0, 0, .8, .3]); for (const q of [-6, 6]) e.put('lantern', l.x + s * 7.4, l.h - 0.32, g.house_y + q, s, 1.1, [0, 1.6, .5, .4]) } }); return }
     // The road over: dark until it is lit, and lit for the last throw of all.
     if (!g.trial && (sim.s.road || g.finale || g.ended)) for (let i = 0; i < C.LAMPS; i++) {
       const [x, yy] = (this.lamps ??= Array.from({ length: C.LAMPS }, (_, k) => sim.lamp(k)))[i]
       if (yy < y - 30 || yy > y + 520) continue
       const lit = g.finale || g.ended || g.road >> i & 1, l = this.lane(yy)
-      e.put('lantern', x, l.h, yy, 0, 3.1, [0, lit ? 2.6 : 0, .5, .4])
+      e.put('lantern', x, l.h - .27, yy, 0, 3.1, [0, lit ? 2.6 : 0, .5, .4])
       e.put('capstan', x, l.h - .55, yy, 0, .8, [0, 0, .8, .3])
       if (lit) { if (Math.random() < dt * 12) m.add(x + Math.random() - .5, l.h + 3.4, yy, (Math.random() - .5) * .8, .8 + Math.random(), 0, { life: 2.4, size: .06, kind: 2, a: 1, fall: -.02, col: [1, .7, .3] }) }
       else if (sim.s.road) for (let k = 0; k < 10; k++) { const a = k / 10 * 6.283 + this.turning * .4; m.add(x + Math.cos(a) * 3, l.h + .1, yy + Math.sin(a) * 3, 0, 0, 0, { life: .05, size: .16, kind: 2, a: .9, col: [1, .78, .35] }) }
@@ -403,10 +403,10 @@ export class Stage {
     const add = (n, o, up = 2, out = 3) => { for (let i = 0; i < n * m.rate; i++) m.add(x + r() * .8, h + .3 + Math.random() * .9, y + r() * .6, r() * out * 2, Math.random() * up * 1.6 + .4, vy * (.3 + .5 * Math.random()) + r() * out, typeof o === 'function' ? o() : o) }
     if (kind === C.BELL) add(16, () => ({ life: .8, size: .035, col: [1, .72, .25], a: .8, kind: 3, fall: .1 }), 2.4, 1.6)
     if (kind === C.LANTERN || kind === C.HIT_GOLD) { add(46, () => ({ life: .7 + Math.random() * .5, size: .014 + .03 * Math.random(), col: [.7, 1, 1], a: .95, kind: 2 }), 3, 4); add(kind === C.HIT_GOLD ? 60 : 20, () => ({ life: 1.1, size: .05, col: [1, .55, .15], a: .8, kind: 3, fall: .05 }), 3, 2) }
-    if (kind === C.SNOWMAN || kind === C.MOUND || kind === C.HIT_BANK || kind === C.HUT) add(kind === C.HIT_BANK ? 26 : 40, () => ({ life: .8 + Math.random() * .7, size: .07 + .10 * Math.random(), grow: .55, col: [.62, .70, .82], a: .2, kind: 0, fall: .35 }), 2.4, 3.2)
+    if (kind === C.SNOWMAN || kind === C.MOUND || kind === C.HIT_BANK || kind === C.HUT) add(kind === C.HIT_BANK ? 26 : 40, () => ({ life: .8 + Math.random() * .7, size: .10 + .14 * Math.random(), grow: .7, col: [.86, .93, 1], a: .55, kind: 0, fall: .35 }), 2.4, 3.2)
     if (kind === C.BARREL || kind === C.HUT) for (let i = 0; i < 12; i++) this.bits.push({ name: i % 3 ? 'stave' : 'fish', x, h: h + .5, y, vx: r() * 6, vh: 2.5 + Math.random() * 3.4, vy: vy * (.35 + .4 * Math.random()), a: Math.random() * 6, b: Math.random() * 6, va: r() * 14, vb: r() * 14, t: 2.6 })
     if (kind === C.CRACK || kind === C.HIT_STONE) add(34, () => ({ life: .6, size: .008 + .014 * Math.random(), col: [.8, .97, 1], a: .95, kind: 2 }), 2, 4)
-    if (kind === C.SEAL) add(14, () => ({ life: .8, size: .08, grow: .4, col: [.66, .74, .86], a: .18, kind: 0, fall: .3 }), 1.5, 2)
+    if (kind === C.SEAL) add(14, () => ({ life: .8, size: .10, grow: .5, col: [.9, .95, 1], a: .2, kind: 0, fall: .3 }), 1.5, 2)
     if (this.bits.length > 90) this.bits.splice(0, this.bits.length - 90)
     this.cam.shake = Math.min(1.6, this.cam.shake + power * .5 * this.shake)
   }

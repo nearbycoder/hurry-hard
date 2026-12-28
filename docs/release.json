@@ -1,0 +1,27 @@
+{
+  "title": "Hurry Hard",
+  "slug": "hurry-hard",
+  "series": "Idle Hands",
+  "play": "play/",
+  "repo": "https://github.com/nearbycoder/hurry-hard",
+  "cover": "media/cover.jpg",
+  "screenshots": [
+    "media/shot-1.jpg",
+    "media/shot-2.jpg",
+    "media/shot-6.jpg",
+    "media/shot-3.jpg",
+    "media/shot-4.jpg",
+    "media/shot-5.jpg"
+  ],
+  "trailer": "media/trailer-720.mp4",
+  "trailerHD": "media/trailer-1080.mp4",
+  "poster": "media/poster.jpg",
+  "captions": "media/trailer.vtt",
+  "transcript": "media/trailer.txt",
+  "voice": "media/voice.mp3",
+  "voiceText": "We're not speaking, Tam. We're commentating.",
+  "voiceName": "Morven",
+  "wasm": "play/game.wasm",
+  "upgradeCount": 88,
+  "tagline": "One stone. One broom. Eleven kilometres of ice."
+}

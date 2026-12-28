@@ -25,7 +25,7 @@ void main() {
   vec3 lit = uAmbUp.rgb * 1.1 + uSunCol.rgb * .42;
   vec3 col;
   if (vK < .5) {                                                                    // powder, in ragged clumps
-    float n = texture(uNoise, vQ * .21 + vC.a * 5. + vRel.xy * .05).r; a *= ramp(1., .0, r) * ramp(.22, .8, n + (1. - r) * .3); col = vC.rgb * lit;
+    float n = texture(uNoise, vQ * .21 + vC.a * 5. + vRel.xy * .05).r; a *= ramp(1., .0, r) * ramp(.38, .8, n + (1. - r) * .22); col = vC.rgb * lit;
   }
   else if (vK < 1.5) {                                                              // breath and mist
     float n = texture(uNoise, vQ * .17 + vC.rg * 3. + uEye.w * .02).r;
@@ -68,7 +68,7 @@ const MAX = 3600
 export class Motes {
   constructor(ctx, tier) {
     this.ctx = ctx; this.rate = tier.motes
-    this.p = new Float32Array(MAX * 16) // x y z vx vy vz life span size grow r g b a kind drag
+    this.p = new Float32Array(MAX * 16) // x y z vx vy vz life span size grow r g b a kind&fall drag
     this.n = 0; this.next = 0
     this.out = new Float32Array(MAX * 12)
     const { gl } = ctx
@@ -80,14 +80,14 @@ export class Motes {
   /** World metres: x, height, along. */
   add(x, h, y, vx, vh, vy, { life = 1, size = .05, grow = 0, col = [.9, .95, 1], a = .8, kind = 0, drag = 1.5, fall = 1 } = {}) {
     const i = this.next; this.next = (this.next + 1) % MAX; this.n = Math.min(MAX, this.n + 1)
-    this.p.set([x, h, y, vx, vh, vy, life, life, size, grow, col[0], col[1], col[2], a, kind + fall * 10, drag], i * 16)
+    this.p.set([x, h, y, vx, vh, vy, life, life, size, grow, col[0], col[1], col[2], a, kind * 100 + fall * 10, drag], i * 16)
   }
   update(dt, floor) {
     const p = this.p
     for (let i = 0; i < this.n; i++) {
       const k = i * 16; if (p[k + 6] <= 0) continue
       p[k + 6] -= dt
-      const kind = p[k + 14] % 10, fall = (p[k + 14] - kind) / 10, d = Math.exp(-p[k + 15] * dt)
+      const kind = Math.round(p[k + 14] / 100), fall = (p[k + 14] - kind * 100) / 10, d = Math.exp(-p[k + 15] * dt)
       p[k + 3] *= d; p[k + 4] = p[k + 4] * d - 9.8 * fall * dt; p[k + 5] *= d
       p[k] += p[k + 3] * dt; p[k + 1] += p[k + 4] * dt; p[k + 2] += p[k + 5] * dt
       if (p[k + 1] < floor && fall > 0) { p[k + 1] = floor; p[k + 4] *= -.25; p[k + 3] *= .6; p[k + 5] *= .6 }
@@ -98,7 +98,7 @@ export class Motes {
     const { ctx, p, out } = this, { gl } = ctx, o = engine.origin; let n = 0
     for (let i = 0; i < this.n; i++) {
       const k = i * 16; if (p[k + 6] <= 0) continue
-      const u = p[k + 6] / p[k + 7], j = n++ * 12, kind = p[k + 14] % 10, st = kind === 2 || kind === 3 ? .012 : kind === 0 ? .02 : 0
+      const u = p[k + 6] / p[k + 7], j = n++ * 12, kind = Math.round(p[k + 14] / 100), st = kind === 2 || kind === 3 ? .012 : kind === 0 ? .02 : 0
       out[j] = p[k] - o.x; out[j + 1] = p[k + 1] - o.h; out[j + 2] = -(p[k + 2] - o.y); out[j + 3] = p[k + 8]
       out[j + 4] = (p[k + 3] - vel[0]) * st / (p[k + 8] + .02); out[j + 5] = p[k + 4] * st / (p[k + 8] + .02); out[j + 6] = -(p[k + 5] - vel[2]) * st / (p[k + 8] + .02); out[j + 7] = kind
       out[j + 8] = p[k + 10]; out[j + 9] = p[k + 11]; out[j + 10] = p[k + 12]; out[j + 11] = p[k + 13] * Math.min(1, u * 2.2) * (kind === 0 && p[k + 9] ? Math.max(0, 1 - p[k + 9] * (p[k + 7] - p[k + 6]) / p[k + 8]) * 1.5 : 1) * (kind === 1 ? Math.min(1, (1 - u) * 6) : 1)

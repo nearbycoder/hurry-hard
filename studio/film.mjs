@@ -10,7 +10,7 @@ export async function open({ width = 1280, height = 720, fps = 30, scale = 1, to
   const browser = await chromium.launch({ args: ['--use-angle=' + (process.env.ANGLE ?? 'metal'), '--enable-unsafe-swiftshader', '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio', '--autoplay-policy=no-user-gesture-required'] })
   const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: scale, hasTouch: touch })
   const page = await ctx.newPage()
-  page.on('pageerror', e => console.log('ERR', e.message))
+  page.on('pageerror', e => console.log('ERR', e.message)); if (process.env.TALK) page.on('console', m => console.log(m.text()))
   // The same dice every time, so a retake is a retake.
   await page.addInitScript(() => { let s = 1926; Math.random = () => (s = Math.imul(s ^ s >>> 15, 2246822519) + 0x9e3779b9 | 0, ((s ^ s >>> 13) >>> 0) / 4294967296) })
   await page.goto(addr + 'play/' + query)
