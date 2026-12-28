@@ -48,6 +48,7 @@ support (on a Mac, `brew install llvm lld`):
 tools/build.sh                # src/*.blood  ->  docs/play/game.wasm
 tools/build.sh check          # the same, after the Blood tests, checker and linter
 npm test                      # whole campaigns, every upgrade, saves, shaders
+node tests/play.mjs           # first throw to credits in a real browser; options at the top of the file
 npm run models                # tools/sculpt ->  docs/play/assets/models.bin.gz
 npm run catalogue             # tools/catalogue.py -> src/catalogue.blood
 ```
