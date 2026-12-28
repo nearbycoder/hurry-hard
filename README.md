@@ -12,7 +12,7 @@ the ice in front of the stone and it melts a little, so the stone runs further
 and drifts towards the wet side. Ring bells, dodge seals, crack lanterns out of
 the ice, and bring the whole village out to sweep.
 
-- A campaign with an ending, two to three hours long, and more to do after it
+- A campaign with an ending, about two hours long, and more to do after it
 - 88 upgrades, 26 knitted patterns, nine stones, seven brooms, ten village works
 - Three ways to play: one long glide, glorious carnage, or a drilled crew. Swap whenever you like
 - Mouse, touch, keyboard or gamepad, from the first throw to the credits
