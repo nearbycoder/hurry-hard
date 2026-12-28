@@ -23,7 +23,7 @@
 //   FLAGS    more launch flags, with spaces between
 //   HEADED   1 to watch
 //   URL      a site to play, in place of this folder's docs
-//   MINUTES  real minutes before giving up (touch takes 25 to 40)    60
+//   MINUTES  real minutes before giving up (touch takes about 15)     60
 //   QUALITY  high, medium or low                                     low
 //   DRAW     draw one frame in this many                             40
 //   COMFORT  1 for comfort sweeping, steering only
@@ -130,7 +130,7 @@ await p.evaluate(({ who, tier, draw }) => {
     const camp = late && s.lamps < C.LAMPS ? s.lamp_camp : s.camps - 1
     if (g.camp !== camp && L.campAt !== g.throws * 10 + camp) { L.campAt = g.throws * 10 + camp; L.camp = camp; return shop('camp') }
     const min = (clock() - L.thawAt) / 60
-    if (s.can_thaw && !s.can_finish && (g.winter < 7 && s.edge >= sim.edge() && (s.thanked > 1 || g.winter === 0) && g.winter_far >= s.edge - 5 && s.rosettes >= Math.min(s.rosettes_due, g.winter * 1.3) || min > 24)) { L.thawAt = clock(); return shop('spring') }
+    if (s.can_thaw && !s.can_finish && !late && (g.winter < 7 && s.edge >= sim.edge() && (s.thanked > 1 || g.winter === 0) && g.winter_far >= s.edge - 5 && s.rosettes >= Math.min(s.rosettes_due, g.winter * 1.3) || min > 24)) { L.thawAt = clock(); return shop('spring') }
     return { throw: 1 }
   }
   const pair = s => { const forks = [...document.forks]; return hh.upgrades_.find(u => s.shop[u.id].state === 3 && hh.shop.rival(u.id) && forks.includes(u.key)) }
@@ -138,7 +138,7 @@ await p.evaluate(({ who, tier, draw }) => {
   /** Where the broom should be, in metres from the stone, and whether to press. */
   window.broom = () => {
     const g = sim.g, s = g.stones[0], L = window.plan
-    let far = 6 + s.vy * .45, lane = sim.lane(s.y + far), best = lane[0], val = .5
+    let far = 6 + s.vy * .45, lane = sim.lane(s.y + far, 1, 1), best = lane[0], val = .5
     const stopAt = g.matched || (g.house_r && g.favour && [C.FAV_POST, C.FAV_LETTERS].includes(g.favour - 1)) || [2, 12].includes(g.trial)
     if (!stopAt) {
       const c = sim.course, quiet = g.trial === 3 || g.favour && [C.FAV_EGGS, C.FAV_NAP, C.FAV_CRADLE, C.FAV_BREAKFAST].includes(g.favour - 1)
@@ -150,7 +150,7 @@ await p.evaluate(({ who, tier, draw }) => {
       if (quiet) { // look for the clearest way through
         const c = sim.course; let lo = L.lo ?? 0; if (lo > 0 && c.things[lo].y > s.y) lo = 0; while (lo < c.count && c.things[lo].y < s.y + 1) lo++; L.lo = lo
         let top = -1e9; const near = []; for (let j = lo; j < c.count && c.things[j].y < s.y + 12 + s.vy * 2.2; j++) if (!c.things[j].state && c.things[j].kind < C.PATCH_BLACK) near.push(c.things[j])
-        const l = sim.lane(s.y + 15)
+        const l = sim.lane(s.y + 15, 1, 1)
         for (let x = l[0] - 11; x <= l[0] + 11; x += .5) { let v = -Math.abs(x - s.x) * .05 - Math.abs(x - l[0]) * .02; for (const t of near) { const gap = Math.abs(t.x - x) - 1.1 - (t.r ?? .6), T = (t.y - s.y) / Math.max(4, s.vy); if (gap < .8) v -= (.9 - gap) * 3 / (.4 + T) } if (v > top) { top = v; best = x } }
         far = Math.min(far, 14)
       }
@@ -172,9 +172,11 @@ if (process.env.COMFORT) await p.evaluate(() => { hh.options.easy = true; const 
 // ---- hands
 const cdp = chromium ? await ctx.newCDPSession(p) : null
 const go = (n, dt) => p.evaluate(([n, dt]) => go(n, dt), [n, dt ?? 1 / 30])
-let last_ = [0, 0]; const touch = (type, pts) => !cdp ? p.evaluate(([t, q]) => { const e = t === 'pointerdown' ? (window.__t = document.elementFromPoint(...q)) : window.__t; e?.dispatchEvent(new PointerEvent(t, { bubbles: true, cancelable: true, composed: true, pointerType: 'touch', pointerId: 7, isPrimary: true, clientX: q[0], clientY: q[1], button: t === 'pointermove' ? -1 : 0, buttons: t === 'pointerup' ? 0 : 1 })) }, [{ touchStart: 'pointerdown', touchMove: 'pointermove', touchEnd: 'pointerup' }[type], last_ = pts[0] ?? last_]) : cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y], id) => ({ x, y, id })) })
+let last_ = [0, 0]; const touch = (type, pts) => !cdp ? p.evaluate(([t, q]) => { const e = t === 'pointerdown' ? (window.__t = document.elementFromPoint(...q)) : window.__t; e?.dispatchEvent(new PointerEvent(t, { bubbles: true, cancelable: true, composed: true, pointerType: 'touch', pointerId: 7, isPrimary: true, clientX: q[0], clientY: q[1], button: t === 'pointermove' ? -1 : 0, buttons: t === 'pointerup' ? 0 : 1 })) }, [{ touchStart: 'pointerdown', touchMove: 'pointermove', touchEnd: 'pointerup' }[type], last_ = pts[0] ?? last_]) : cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y, id = 0]) => ({ x, y, id })) })
 const btn = (i, d) => p.evaluate(([i, d]) => __btn(i, d), [i, d]), tapPad = async i => { await btn(i, 1); await go(2); await btn(i, 0); await go(2) }
 if (kind === 'pad') await p.evaluate(() => __padOn(true))
+// A tap with a second finger. The points named in a touchEnd are the ones that lift.
+const shoutTap = async (x, y) => { if (cdp) { await touch('touchStart', [[x, y], [w * .2, h * .5, 1]]); await touch('touchEnd', [[w * .2, h * .5, 1]]) } else await p.evaluate(() => document.getElementById('bShout').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerType: 'touch', pointerId: 8 }))) }
 const down = async (x, y) => touchy ? touch('touchStart', [[x, y]]) : (await p.mouse.move(x, y), p.mouse.down()), up = () => touchy ? touch('touchEnd', []) : p.mouse.up(), move = (x, y) => touchy ? touch('touchMove', [[x, y]]) : p.mouse.move(x, y)
 const lost = {}
 async function reach(sel) { // by keyboard or stick, the way a person would hunt for it
@@ -220,7 +222,7 @@ async function letGo() { if (held && touchy) { await touch('touchEnd', []); held
 async function sweep() {
   const d = await p.evaluate(() => broom())
   if (kind === 'mouse') { if (d.px) await move(Math.max(2, Math.min(w - 2, d.px[0])), Math.max(2, Math.min(h - 2, d.px[1]))); if (d.breath) await p.mouse.click(d.px?.[0] ?? w / 2, d.px?.[1] ?? h / 2, { button: 'right' }) }
-  if (kind === 'touch') { const x = d.px ? Math.max(4, Math.min(w - 4, d.px[0])) : w / 2, y = d.px ? Math.max(4, Math.min(h - 4, d.px[1] + 58)) : h * .6; if (d.lift) { if (held) { await touch('touchEnd', []); held = false } } else if (!held) { await touch('touchStart', [[x, y]]); held = true } else await touch('touchMove', [[x, y]]); if (d.breath && held) { await touch('touchStart', [[x, y], [w * .2, h * .5]]); await touch('touchEnd', [[x, y]]) } }
+  if (kind === 'touch') { const x = d.px ? Math.max(4, Math.min(w - 4, d.px[0])) : w / 2, y = d.px ? Math.max(4, Math.min(h - 4, d.px[1] + 58)) : h * .6; if (d.lift) { if (held) { await touch('touchEnd', []); held = false } } else if (!held) { await touch('touchStart', [[x, y]]); held = true } else await touch('touchMove', [[x, y]]); if (d.breath && held) await shoutTap(x, y) }
   if (kind === 'keys') { await key('KeyA', !d.lift && d.x < -.25); await key('KeyD', !d.lift && d.x > .25); await key('Space', !d.lift && d.puff > .15); if (d.breath) await p.keyboard.press('KeyF') }
   if (kind === 'pad') { await p.evaluate(([x, on]) => { __pad.axes[0] = x; __btn(0, on) }, [d.lift ? 0 : Math.abs(d.x) < .2 ? 0 : Math.max(-1, Math.min(1, d.x / 1.1)), !d.lift && d.puff > .15]); if (d.breath) await tapPad(2) }
   await go(3)
@@ -229,7 +231,7 @@ const sums = {}, marks = [], shots = new Set(); let steps = 0, last = '', same =
 const mm = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
 const note = async n => { const s = await p.evaluate(() => tell()); marks.push([n, s.t]); console.log(mm(s.t), n, `far ${s.far.toFixed(0)} throws ${s.throws} upgrades ${s.up} rosettes ${s.ros} lamps ${s.lamps}`) }
 const shoot = async n => { if (shots.has(n)) return; shots.add(n); await p.evaluate(async () => { window.__see = 1; await go(2) }); await p.screenshot({ path: `${out}${tag}-${n.replace(/\W+/g, '-')}.jpg`, type: 'jpeg', quality: 80 }); await p.evaluate(() => { window.__see = 0 }) }
-let sweeps = 0, lastTh = -1, fuss = 0, done = false, wins = 0, winter = -1, shopWas = ''
+let lit = await p.evaluate(() => hh.sim.shop().lamps), sweeps = 0, lastTh = -1, fuss = 0, done = false, wins = 0, winter = -1, shopWas = ''
 let why = `the ${most} minute limit`
 while (Date.now() - t0 < most * 60000) {
   const d = await p.evaluate(() => decide()); steps++
@@ -243,7 +245,8 @@ while (Date.now() - t0 < most * 60000) {
   if (d.wait) await go(d.wait)
   else if (d.sweep) await sweep()
   else if (d.throw) await throwIt()
-  else if (d.next) {
+  else if (d.next) { const n = await p.evaluate(() => { const g = hh.sim.g; return { lamps: hh.sim.s.lamps, line: `   from ${g.start.toFixed(0)} ran ${g.last.toFixed(0)} to ${(g.start + g.last).toFixed(0)}, purse ${g.last_purse.toFixed(0)}, herring ${g.herring.toFixed(0)}, help ${g.dark}` } }); if (process.env.TRACE) console.log(n.line); if (n.lamps !== lit) { lit = n.lamps; if (lit) await note(`lamp ${lit} lit`) }
+   
     if (kind === 'keys') await p.keyboard.press('Space'); else if (kind === 'pad') await tapPad(0); else { await down(w * .5, h * .45); await go(1); await up() } await go(3) }
   else if (d.measure) { if (await p.evaluate(() => hh.sim.g.measure > .4)) await shoot('measure'); if (kind === 'keys') { await p.keyboard.press('ArrowRight'); await go(1) } else if (kind === 'pad') { const a = steps * .5; await p.evaluate(a => { __pad.axes[0] = Math.sin(a); __pad.axes[1] = -Math.cos(a) }, a); await go(1) } else { const r = await p.evaluate(() => { const r = document.querySelector('#measure button').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2, r.width * .35] }); await shoot('measure'); await down(r[0] + r[2], r[1]); for (let i = 1; i < 24; i++) { await move(r[0] + r[2] * Math.cos(i * .4), r[1] + r[2] * Math.sin(i * .4)); await go(1) } await up() } }
   else if (d.menu) { if (kind === 'keys') await p.keyboard.press('Escape'); else if (kind === 'pad') await tapPad(9); else await press('#bMenu'); await go(2) }
@@ -254,7 +257,7 @@ while (Date.now() - t0 < most * 60000) {
   else if (d.quick !== undefined) { if (kind === 'keys') await p.keyboard.press(`Digit${d.quick + 1}`); else if (kind === 'pad') { await tapPad(3); await p.evaluate(() => { plan.shop = 'buy' }) } else await press(`#quick button:not(.all):nth-of-type(${d.quick + 1})`); await go(2) }
   else if (d.sel) { if (!await press(d.sel)) await go(5); if (d.set) await p.evaluate(k => { plan.shop = k }, d.set); if (d.after) await p.evaluate(() => { plan.leave = 0 }) }
   if (steps % 500 === 0) writeFileSync(`${out}${tag}.save`, await p.evaluate(() => hh.saves.text()))
-  if (steps % 40 === 0) { const s = await p.evaluate(() => tell()); if (s.w !== winter) { winter = s.w } if (s.ans !== wins) { wins = s.ans; await note(`match ${wins} won`) } }
+  if (steps % 40 === 0) { const s = await p.evaluate(() => tell()); if (s.w !== winter) { winter = s.w; writeFileSync(`${out}${tag}-winter-${winter + 1}.save`, await p.evaluate(() => hh.saves.text())) } if (s.ans !== wins) { wins = s.ans; await note(`match ${wins} won`) } }
 }
 const s = await p.evaluate(() => tell())
 const end = { kind, browser: process.env.CHANNEL || engine, angle, drawn, site, size: [w, h], who, done, why, minutes: +(s.t / 60).toFixed(1), real: +((Date.now() - t0) / 60000).toFixed(1), steps, sums, lost, errs: errs.length, ...s }
