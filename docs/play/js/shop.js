@@ -305,7 +305,7 @@ export class Shop {
       b.querySelector('small').innerHTML = o.most > 1 ? `<i class="pips" style="--n:${o.most};--k:${o.owned}"></i> ${o.owned} of ${o.most}` : o.state === 1 ? this.lock(id) : o.state === 4 ? 'Yours' : o.state === 5 ? 'Swap, free' : ''
       const p = b.querySelector('.price'); p.textContent = o.state === 4 ? '✓' : o.state === 1 || o.state === 5 ? '' : num(o.cost)
       p.style.setProperty('--p', Math.min(1, g.herring / o.cost))
-      b.setAttribute('aria-label', `${upgrades[id].name}, ${o.state === 4 ? 'yours' : o.state === 5 ? 'swap for nothing' : o.state === 1 ? this.lock(id) : `${num(o.cost)} herring${o.state === 3 ? '' : ', not yet affordable'}`}`)
+      b.setAttribute('aria-description', o.state === 3 ? 'herring, ready to buy' : o.state === 2 ? 'herring, not yet affordable' : '')
     }
   }
 
