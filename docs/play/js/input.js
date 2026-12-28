@@ -21,6 +21,7 @@ export class Input {
     this.pads = new Set()
     this.pad = { was: [], repeat: 0 }
     this.latched = false
+    this.still = 0
     this.listen()
   }
 
@@ -115,7 +116,7 @@ export class Input {
     if (e.code === 'KeyR') this.act.turn()
     if (e.code === 'KeyM') this.act.mute()
     if (e.code === 'Escape' || e.code === 'KeyP') { this.use('keys'); this.act.menu() }
-    if (/^Digit[1-3]$/.test(e.code)) this.act.quick(Number(e.code.at(-1)) - 1)
+    if (/^Digit[1-6]$/.test(e.code)) this.act.quick(Number(e.code.at(-1)) - 1)
     if (e.code === 'Digit0') this.act.quick(-1)
   }
 
@@ -149,7 +150,11 @@ export class Input {
         if (held) this.idle = 0
       } else if (phase === 'slide') { b.rhythm = this.options.easy ? 2 : 0; b.down = 1 }
     }
-    if (phase !== 'slide') this.latched = false
+    if (phase !== 'slide') { this.latched = false; this.still = 0 } else {
+      // When a stone has to stop somewhere, hands that let go lift the broom.
+      this.still = this.finger !== null || b.rhythm === 1 || this.idle < dt * 1.5 ? 0 : this.still + dt
+      if (this.still > .3 && this.act.stopping()) { b.down = 0; b.rhythm = 0 }
+    }
   }
 
   readPad(dt, phase) {
@@ -205,8 +210,8 @@ export class Input {
 
 /** What to press, in the words of whatever is being held. */
 export const prompt = {
-  mouse: { hold: 'Hold the mouse button', aim: 'drag to aim', sweep: 'Move the broom over the ice', hard: 'Hold the button to scrub', shout: 'right click', shop: 'B', next: 'Click', back: 'Esc' },
-  touch: { hold: 'Press and hold anywhere', aim: 'slide to aim', sweep: 'Rub the ice with your finger', hard: 'Hold still to scrub', shout: 'second finger', shop: '', next: 'Tap', back: '' },
-  keys: { hold: 'Hold Space', aim: 'A and D to aim', sweep: 'A and D move the broom', hard: 'Hold Space to scrub', shout: 'F', shop: 'B', next: 'Space', back: 'Esc' },
-  pad: { hold: 'Hold Ⓐ', aim: 'left stick to aim', sweep: 'Left stick moves the broom', hard: 'Hold Ⓐ to scrub', shout: 'Ⓧ', shop: 'Ⓨ', next: 'Ⓐ', back: 'Ⓑ' },
+  mouse: { hold: 'Hold the mouse button', aim: 'drag to aim', sweep: 'Move the broom over the ice', hard: 'Hold the button to scrub', lift: 'Keep the mouse still', shout: 'right click', shop: 'B', next: 'Click', back: 'Esc' },
+  touch: { hold: 'Press and hold anywhere', aim: 'slide to aim', sweep: 'Rub the ice with your finger', hard: 'Hold still to scrub', lift: 'Take your finger off', shout: 'second finger', shop: '', next: 'Tap', back: '' },
+  keys: { hold: 'Hold Space', aim: 'A and D to aim', sweep: 'A and D move the broom', hard: 'Hold Space to scrub', lift: 'Let go of the keys', shout: 'F', shop: 'B', next: 'Space', back: 'Esc' },
+  pad: { hold: 'Hold Ⓐ', aim: 'left stick to aim', sweep: 'Left stick moves the broom', hard: 'Hold Ⓐ to scrub', lift: 'Let go', shout: 'Ⓧ', shop: 'Ⓨ', next: 'Ⓐ', back: 'Ⓑ' },
 }

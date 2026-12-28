@@ -16,8 +16,8 @@ export class Sheets {
     this.wire()
     this.el.querySelector('[data-first], button, input')?.focus({ preventScroll: true })
   }
-  hide() { this.page = ''; this.el.hidden = true; this.el.innerHTML = ''; this.was?.isConnected && this.was.focus?.({ preventScroll: true }) }
-  back() { if (this.page === 'menu' || this.page === 'lost' || this.page === 'welcome') { this.hide(); this.act.resume() } else this.show('menu') }
+  hide() { this.page = ''; this.el.hidden = true; this.el.innerHTML = ''; this.was?.isConnected && this.was.focus?.({ preventScroll: true }); this.act.resume() }
+  back() { if (this.page === 'menu' || this.page === 'lost' || this.page === 'welcome') this.hide(); else this.show('menu') }
 
   menu() {
     return `<h2>Paused</h2><div class="btns"><button class="btn main" data-do="resume" data-first>Back to the ice</button></div>
@@ -39,7 +39,7 @@ export class Sheets {
 
   controls() {
     const t = { Mouse: [['Hold, let go', 'Throw. Drag sideways to aim.'], ['Move', 'Sweep where the broom goes.'], ['Hold still', 'Scrub on the spot.'], ['Right click', 'Hurry hard!']], Touch: [['Press, let go', 'Throw. Slide sideways to aim.'], ['Rub', 'Sweep under your finger.'], ['Hold still', 'Scrub on the spot.'], ['Second finger', 'Hurry hard! Or use the big button.']],
-      Keyboard: [['A D, ← →', 'Aim, and move the broom'], ['Space', 'Hold to wind up, hold to scrub'], ['F, Shift', 'Hurry hard!'], ['R', 'Change the turn'], ['B', 'The village'], ['1 2 3 0', 'Buy a suggestion, or all of them'], ['V', 'Let the village sweep'], ['Q E', 'Change page'], ['Esc', 'Pause'], ['M', 'Mute']], Gamepad: [['Left stick', 'Aim, and move the broom'], ['Ⓐ or RT', 'Hold to wind up, hold to scrub'], ['Ⓧ or RB', 'Hurry hard!'], ['Ⓑ', 'Change the turn'], ['Ⓨ', 'The village'], ['LB', 'Let the village sweep'], ['LB RB', 'Change page'], ['Start', 'Pause']] }
+      Keyboard: [['A D, ← →', 'Aim, and move the broom'], ['Space', 'Hold to wind up, hold to scrub'], ['F, Shift', 'Hurry hard!'], ['R', 'Change the turn'], ['B', 'The village'], ['1 to 6, 0', 'Take a suggestion, or all of them'], ['V', 'Let the village sweep'], ['Q E', 'Change page'], ['Esc', 'Pause'], ['M', 'Mute']], Gamepad: [['Left stick', 'Aim, and move the broom'], ['Ⓐ or RT', 'Hold to wind up, hold to scrub'], ['Ⓧ or RB', 'Hurry hard!'], ['Ⓑ', 'Change the turn'], ['Ⓨ', 'The village'], ['LB', 'Let the village sweep'], ['LB RB', 'Change page'], ['Start', 'Pause']] }
     return `<h2>Controls</h2>${Object.entries(t).map(([k, l]) => `<h3>${k}</h3><dl class="keys">${l.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl>`).join('')}<div class="btns"><button class="btn main" data-do="up">Done</button></div>`
   }
 
@@ -61,7 +61,7 @@ export class Sheets {
   }
   do(what, b) {
     const text = this.el.querySelector('#saveText')
-    if (what === 'resume') { this.hide(); this.act.resume() }
+    if (what === 'resume') this.hide()
     if (what === 'up') { this.act.sound('page'); this.show('menu') }
     if (what === 'leave') { this.hide(); this.act.leave() }
     if (what === 'copy') { text.select(); (navigator.clipboard?.writeText(text.value) ?? Promise.reject()).then(() => this.note('Copied.'), () => this.note(document.execCommand('copy') ? 'Copied.' : 'Select the text and copy it by hand.')) }

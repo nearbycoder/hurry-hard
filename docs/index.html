@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Hurry Hard. One stone. One broom. Eleven kilometres of ice.</title>
+<meta name="description" content="A free browser game about curling, far too far. Slide a stone down a frozen fjord, sweep the ice to keep it alive, and get the whole village sweeping with you.">
+<meta name="theme-color" content="#0c1c33">
+<meta property="og:title" content="Hurry Hard">
+<meta property="og:description" content="One stone. One broom. Eleven kilometres of ice.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://nearbycoder.github.io/hurry-hard/">
+<meta property="og:image" content="https://nearbycoder.github.io/hurry-hard/media/cover.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="media/icon.png">
+<link rel="preload" href="play/fonts/londrina-900.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<a class="skip" href="#play">Skip to the Play button</a>
+<canvas id="ice" aria-hidden="true"></canvas>
+<canvas id="run" aria-hidden="true"></canvas>
+
+<header class="bar">
+  <p class="gone" aria-hidden="true"><b id="metres">0</b> m</p>
+  <button id="sound" aria-pressed="false">Sound off</button>
+  <a class="btn small" href="play/">Play</a>
+</header>
+
+<main>
+  <section class="hero" data-lane=".5">
+    <div class="sky" aria-hidden="true"></div>
+    <h1 id="name">Hurry Hard</h1>
+    <p class="tag">One stone. One broom. Eleven kilometres of ice.</p>
+    <p class="go"><a class="btn" href="play/">Play</a> <a class="btn plain" href="#watch">Watch the trailer</a></p>
+    <p class="fine">Free, in your browser. Nothing to install, nothing to sign.</p>
+    <p class="send">Scroll to send it down the ice</p>
+  </section>
+
+  <section data-lane=".73" data-things="bell:.12:-1 lantern:.86:1">
+    <div class="words">
+      <h2>Sweep the ice, not the stone</h2>
+      <p>Let go of the stone and run ahead of it. Brush the ice and it melts a little, and wet ice is fast ice. The stone runs further where you sweep and bends towards the side you sweep.</p>
+      <p>It works on this page. Rub the ice in front of the stone.</p>
+    </div>
+    <figure><video muted loop playsinline preload="none" poster="media/clip-sweep.jpg" data-src="media/clip-sweep.mp4" aria-label="Una sweeps in front of a sliding stone in the harbour"></video></figure>
+  </section>
+
+  <section data-lane=".27" data-things="seal:.3:-1 snowman:.62:1 bell:.95:-1" class="right">
+    <div class="words">
+      <h2>Aim for the bells</h2>
+      <p>Lanterns, barrels, snowmen, somebody’s fishing hut. Hit one after another and each pays more than the last. Old stones stay where they stopped, so last night’s mistake is tonight’s trick shot.</p>
+      <p>The seals are asleep. They mind, politely.</p>
+    </div>
+    <figure><video muted loop playsinline preload="none" poster="media/clip-hit.jpg" data-src="media/clip-hit.mp4" aria-label="A stone knocks through a line of snowmen and bells"></video></figure>
+  </section>
+
+  <section id="watch" class="wide" data-lane=".5">
+    <h2>The trailer</h2>
+    <video id="trailer" controls playsinline preload="none" poster="media/poster.jpg" width="1280" height="720">
+      <source src="media/trailer-1080.mp4" type="video/mp4" media="(min-width: 1500px)">
+      <source src="media/trailer-720.mp4" type="video/mp4">
+      <track kind="captions" src="media/trailer.vtt" srclang="en" label="English">
+    </video>
+    <details><summary>Read the transcript</summary><div id="transcript"></div></details>
+  </section>
+
+  <section data-lane=".74" data-things="bell:.2:-1 lantern:.9:1">
+    <div class="words">
+      <h2>Then the whole village turns out</h2>
+      <p>Gran sweeps first. Then the twins, the vicar, Big Anders, and a goat called Bailiff. By the far shore there are a hundred of them, and your broom still leads.</p>
+      <p>Go for one perfect line, or break everything on the ice, or drill the crew. There are 88 upgrades, nine stones and seven brooms. One of the stones is a cheese.</p>
+    </div>
+    <figure><video muted loop playsinline preload="none" poster="media/clip-crew.jpg" data-src="media/clip-crew.mp4" aria-label="The village runs ahead of the stone, all sweeping at once"></video></figure>
+  </section>
+
+  <section data-lane=".26" data-things="snowman:.15:1 bell:.8:-1" class="right">
+    <div class="words">
+      <h2>Every spring the ice goes out</h2>
+      <p>Your stones sink and the fjord freezes again in a new shape, under a rule you pick: a winter of bells, of seals, of black ice, of crooked water. What the village learned gets knitted into your gansey, and that you keep.</p>
+    </div>
+    <figure><img src="media/shot-3.jpg" width="1280" height="720" loading="lazy" alt="The narrows by moonlight, with a frozen waterfall between dark cliffs"></figure>
+  </section>
+
+  <section data-lane=".72" data-things="seal:.75:1">
+    <div class="words">
+      <h2>Nether Skerry and Over Skerry haven’t spoken since 1926</h2>
+      <p>There was a match, and a last stone too close to call. Somebody had to measure. Nobody did.</p>
+      <p>You are Una Brack, the youngest skip in a hundred years. Morven and Tam call every throw with one microphone between them. She’s from your village. He isn’t.</p>
+    </div>
+    <div class="radio" role="group" aria-label="Morven and Tam on the wireless">
+      <div class="dial" aria-hidden="true"><i></i></div>
+      <p id="said" aria-live="polite"><b>Morven</b> If you’ve just joined us, Nether Skerry and Over Skerry haven’t spoken since 1926.</p>
+      <button class="btn small" id="tune">Turn the wireless on</button>
+    </div>
+  </section>
+
+  <section class="wide shots" data-lane=".5" data-things="bell:.98:-1">
+    <h2>Down the fjord</h2>
+    <ul>
+      <li><a href="media/shot-1.jpg"><img src="media/shot-1.jpg" width="1280" height="720" loading="lazy" alt="The harbour at dusk: Una crouched in the hack with her first stone"></a><span>The harbour</span></li>
+      <li><a href="media/shot-2.jpg"><img src="media/shot-2.jpg" width="1280" height="720" loading="lazy" alt="A chain of hits through lanterns and snowmen"></a><span>A good chain</span></li>
+      <li><a href="media/shot-4.jpg"><img src="media/shot-4.jpg" width="1280" height="720" loading="lazy" alt="The glacier at sunrise, turquoise ice running downhill"></a><span>The glacier</span></li>
+      <li><a href="media/shot-5.jpg"><img src="media/shot-5.jpg" width="1280" height="720" loading="lazy" alt="Dozens of villagers sweeping together under the northern lights"></a><span>The far shore</span></li>
+      <li><a href="media/shot-6.jpg"><img src="media/shot-6.jpg" width="1280" height="720" loading="lazy" alt="The village shop, with two upgrades side by side and a choice between them"></a><span>The village shop</span></li>
+    </ul>
+  </section>
+
+  <section class="wide hands" data-lane=".5">
+    <h2>Controls</h2>
+    <table>
+      <thead><tr><td></td><th scope="col">Mouse</th><th scope="col">Touch</th><th scope="col">Keyboard</th><th scope="col">Gamepad</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Throw</th><td>Hold, let go on the green</td><td>Press and hold, let go</td><td>Hold <kbd>Space</kbd></td><td>Hold <kbd>A</kbd></td></tr>
+        <tr><th scope="row">Sweep</th><td>Move over the ice</td><td>Rub the ice</td><td><kbd>A</kbd> <kbd>D</kbd> or arrows</td><td>Left stick</td></tr>
+        <tr><th scope="row">Scrub hard</th><td>Hold the button</td><td>Hold still</td><td>Hold <kbd>Space</kbd></td><td>Hold <kbd>A</kbd></td></tr>
+        <tr><th scope="row">“Hurry hard!”</th><td>Right click</td><td>Second finger</td><td><kbd>F</kbd></td><td><kbd>X</kbd></td></tr>
+        <tr><th scope="row">Village</th><td>Click</td><td>Tap</td><td><kbd>B</kbd></td><td><kbd>Y</kbd></td></tr>
+      </tbody>
+    </table>
+    <p>Comfort sweeping does the brushing for you and pays the same. You can also turn down motion, flashes and shake, raise contrast, and switch the commentary off. Your save stays in your browser, and you can export it.</p>
+  </section>
+
+  <section class="house" id="play" data-lane=".5">
+    <h2>Stop it on the button</h2>
+    <p id="call" aria-live="polite">The white spot in the middle of the rings is called the button. Rub the ice in front of the stone to carry it there.</p>
+    <div class="rings">
+      <svg viewBox="-310 -205 620 410" aria-hidden="true"><g transform="scale(1 .66)"><circle r="305" fill="#1f5fa8"/><circle r="205" fill="#eaf4f6"/><circle r="105" fill="#d8382c"/><circle r="40" fill="#eaf4f6"/></g></svg>
+      <a class="btn big" href="play/">Play</a>
+    </div>
+    <p class="again"><button class="btn plain small" id="again">Throw it again</button></p>
+  </section>
+</main>
+
+<footer>
+  <div class="goat"><button id="bailiff" aria-label="Bailiff the goat"></button><p id="crumbs">This page uses no cookies, no tracking and no sign-in.</p></div>
+  <p><a href="https://github.com/nearbycoder/hurry-hard">Source on GitHub</a> <a href="https://buymeacoffee.com/nearbycoder">Buy me a coffee</a> <a href="https://github.com/nearbycoder/hurry-hard/blob/main/CREDITS.md">Credits and licences</a></p>
+  <p>Made by nearbycoder for the Idle Hands series. The rules run in <a href="https://blood-lang.org">Blood</a>, compiled to WebAssembly. Code by Claude. Pictures on this page are the real game. Voices, music and sound effects were generated with the Sound tool in OpenAI’s Codex, and the icons and key art with its image tool. Code is MIT, media is CC BY 4.0.</p>
+</footer>
+<script type="module" src="site.js"></script>
+</body>
+</html>

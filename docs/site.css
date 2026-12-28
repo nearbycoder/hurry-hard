@@ -1,0 +1,61 @@
+@font-face { font-family: Sign; src: url(play/fonts/londrina-400.woff2) format('woff2'); font-weight: 400; font-display: swap }
+@font-face { font-family: Sign; src: url(play/fonts/londrina-900.woff2) format('woff2'); font-weight: 900; font-display: swap }
+@font-face { font-family: Plain; src: url(play/fonts/atkinson.woff2) format('woff2'); font-weight: 200 800; font-display: swap }
+:root {
+  --navy: #0c1c33; --wool: #14304f; --cream: #f6ecd8; --ice: #bdeaf2; --red: #cf3126; --brass: #f0b545;
+  --knit: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='10'%3E%3Cpath d='M0 0l6 4 6-4v5L6 9 0 5z' fill='%23fff' opacity='.05'/%3E%3Cpath d='M0 5l6 4v1L0 6zM12 5L6 9v1l6-4z' fill='%23000' opacity='.28'/%3E%3Cpath d='M6 4v5' stroke='%23000' stroke-opacity='.18'/%3E%3C/svg%3E");
+  --side: max(20px, 5vw); color: var(--cream); background: #071525 linear-gradient(#0b1f38, #0b3a4c 45%, #0a2c40 70%, #06141f); font: 500 18px/1.5 Plain, system-ui, sans-serif; scroll-behavior: smooth;
+}
+* { box-sizing: border-box; margin: 0 }
+body { overflow-x: clip; -webkit-tap-highlight-color: transparent }
+#ice, #run { position: fixed; inset: 0; width: 100%; height: 100%; height: 100lvh; pointer-events: none } #ice { z-index: -2 } #run { z-index: -1 }
+h1, h2, .btn.big, .gone { font-family: Sign, Impact, sans-serif; font-weight: 900; line-height: 1.02; text-wrap: balance }
+h2 { font-size: clamp(34px, 4.4vw, 58px); margin-bottom: .4em; text-shadow: 0 2px 0 #04101e }
+p { text-wrap: pretty } .words p + p, .hands p { margin-top: .8em }
+a { color: var(--ice); text-underline-offset: .2em } a:hover { color: #fff }
+:focus-visible { outline: 3px solid var(--brass); outline-offset: 3px; border-radius: 6px }
+.skip { position: absolute; left: 12px; top: -60px; z-index: 9; background: var(--navy); padding: 12px 16px } .skip:focus { top: 12px }
+.btn { display: inline-flex; align-items: center; justify-content: center; min-height: 58px; padding: 0 30px; border-radius: 14px; border: 0; background: var(--red) var(--knit); color: #fff; font: 800 21px Plain; text-decoration: none; cursor: pointer; box-shadow: 0 5px 0 #7c1a13, 0 14px 30px #0006; transition: transform .1s, box-shadow .1s }
+.btn:hover { color: #fff; background-color: #e23c30 } .btn:active { transform: translateY(4px); box-shadow: 0 1px 0 #7c1a13 }
+.btn.plain { background-color: var(--wool); box-shadow: 0 5px 0 #081a2e, 0 14px 30px #0006 } .btn.plain:hover { background-color: #1d4166 }
+.btn.small { min-height: 46px; padding: 0 20px; font-size: 17px; border-radius: 12px }
+
+.bar { position: fixed; z-index: 5; inset: max(12px, env(safe-area-inset-top)) var(--side) auto; display: flex; align-items: center; gap: 12px; pointer-events: none }
+.bar > * { pointer-events: auto } .bar .gone { margin-right: auto; font-size: 30px; font-variant-numeric: tabular-nums; text-shadow: 0 2px 8px #04101e, 0 0 2px #04101e }
+.bar .btn { box-shadow: 0 3px 0 #7c1a13 } #sound { min-height: 46px; padding: 0 16px; border-radius: 12px; border: 2px solid #ffffff40; background: #0c1c33d9; color: inherit; font: 700 16px Plain; cursor: pointer } #sound[aria-pressed=true] { border-color: var(--brass) }
+
+.bar::before { content: ''; position: fixed; inset: 0 0 auto; height: 92px; background: linear-gradient(#071525e6 30%, #07152500); z-index: -1; pointer-events: none; opacity: 0; transition: opacity .3s } .bar.on::before { opacity: 1 }
+main { position: relative }
+.hero { position: relative; min-height: 100svh; padding: 13svh var(--side) 0; text-align: center; height: 118svh }
+.sky { position: absolute; z-index: -3; inset: 0 0 auto; height: 74svh; background: url(media/horizon.jpg) 50% 100% / cover; -webkit-mask: linear-gradient(#000 72%, #0000); mask: linear-gradient(#000 72%, #0000) }
+h1 { font-size: clamp(72px, 15vw, 220px); letter-spacing: -.01em; text-transform: uppercase; text-shadow: 0 .03em 0 var(--red), 0 .07em .14em #04101ecc; cursor: default }
+.tag { font-size: clamp(18px, 2.2vw, 28px); font-weight: 650; margin-top: .5em; text-shadow: 0 1px 8px #04101e } .go { display: flex; flex-wrap: wrap; gap: 14px; justify-content: center; margin-top: 26px } .hero .go .btn { min-width: 168px }
+.fine { margin-top: 18px; text-shadow: 0 1px 6px #04101e } .send { position: absolute; left: 0; right: 0; top: 91svh; font-weight: 700; text-shadow: 0 1px 6px #04101e }
+
+section:not(.hero) { padding: 16vh var(--side) }
+section:not(.hero):not(.wide):not(.house) { display: grid; gap: 28px; width: min(100%, 1380px); margin-inline: auto }
+figure { border-radius: 16px; overflow: hidden; border: 6px solid var(--wool); box-shadow: 0 18px 50px #000a; background: var(--navy) } figure video, figure img { display: block; width: 100%; height: auto; aspect-ratio: 16/9; object-fit: cover }
+.words { text-shadow: 0 1px 3px #04101e, 0 0 18px #04101ecc }
+@media (min-width: 900px) {
+  section:not(.hero):not(.wide):not(.house) { grid-template-columns: minmax(0, 54%); padding-block: 20vh } .right { justify-content: end }
+}
+.wide > *, .hands > * { max-width: 1080px; margin-inline: auto } .wide video { display: block; width: 100%; height: auto; border-radius: 16px; border: 6px solid var(--wool); background: var(--navy); box-shadow: 0 18px 60px #000b }
+details { margin-top: 18px; padding: 4px 20px; border-radius: 12px; background: #0c1c33eb } summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 700 } #transcript { padding-bottom: 16px }
+.shots ul { list-style: none; padding: 0; display: grid; gap: 18px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr)) } .shots li:first-child { grid-column: 1 / -1 } .shots img { display: block; width: 100%; height: auto; border-radius: 12px; border: 5px solid var(--wool) } .shots span { display: block; margin-top: 8px; font-weight: 700; text-shadow: 0 1px 4px #04101e }
+
+.hands table { width: 100%; border-collapse: collapse; background: #0c1c33eb var(--knit); border-radius: 14px; overflow: hidden } .hands th, .hands td { padding: 13px 16px; text-align: left; border-top: 1px solid #ffffff24 } .hands thead th { border: 0; font: 400 25px Sign } .hands > p { max-width: 68ch; margin-top: 22px; margin-left: max(0px, (100% - 1080px) / 2); text-shadow: 0 1px 4px #04101e, 0 0 14px #04101e }
+kbd { font: 700 15px Plain; display: inline-block; min-width: 28px; text-align: center; padding: 2px 7px; border: 2px solid #ffffff66; border-bottom-width: 4px; border-radius: 6px }
+@media (max-width: 780px) { .hands tr { display: grid; grid-template-columns: 1fr 1fr } .hands thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) } .hands tbody th { grid-column: 1/-1; font: 400 24px Sign; border-top: 2px solid #ffffff40; padding-bottom: 0 } .hands td { border: 0; padding: 8px 16px } .hands td::before { display: block; font-size: 14px; color: var(--ice) } .hands td:nth-of-type(1)::before { content: 'Mouse' } .hands td:nth-of-type(2)::before { content: 'Touch' } .hands td:nth-of-type(3)::before { content: 'Keyboard' } .hands td:nth-of-type(4)::before { content: 'Gamepad' } }
+
+.radio { justify-self: start; width: min(100%, 600px); padding: 22px; border-radius: 22px 22px 16px 16px; background: repeating-linear-gradient(92deg, #6d4022 0 3px, #75472a 3px 9px, #663b1f 9px 14px); border: 5px solid #3c2110; box-shadow: 0 18px 40px #000a, inset 0 2px #ffffff2e; display: grid; gap: 14px }
+.dial { height: 62px; border-radius: 10px; background: repeating-linear-gradient(90deg, #2a1a0c 0 2px, #0000 2px 16px) 0 70% / 100% 14px no-repeat, #f3d58d; box-shadow: inset 0 3px 10px #0008; position: relative; overflow: hidden } .dial i { position: absolute; top: 0; bottom: 0; width: 4px; left: 19.26%; background: var(--red); transition: left 1.2s } .radio.on .dial { background-color: #ffe9ad; box-shadow: inset 0 3px 10px #0006, 0 0 26px #ffcf6e88 } .radio.on .dial i { left: 71% }
+#said { min-height: 4.6em; padding: 14px 16px; border-radius: 10px; background: #1b0f07; } #said b { display: block; color: var(--brass) } .radio .btn { justify-self: start }
+
+.house { text-align: center; min-height: 118vh; padding-bottom: 6vh !important; touch-action: pan-y } #call { min-height: 3.1em; max-width: 46ch; margin: 0 auto; font-size: 20px; text-shadow: 0 1px 6px #04101e }
+.rings { position: relative; width: min(94vw, 720px); margin: 46vh auto 0; aspect-ratio: 620/410 } .rings svg { position: absolute; inset: 0; opacity: .84; z-index: -2; mix-blend-mode: hard-light } .btn.big { position: absolute; left: 50%; top: 50%; translate: -50% 62%; min-width: 210px; min-height: 84px; font-size: 48px; border-radius: 42px; text-transform: uppercase; z-index: 2 }
+.house.won .btn.big { animation: won 1s 3 } @keyframes won { 30% { scale: 1.16 } 60% { scale: .97 } }
+.again { margin-top: 24px }
+footer { padding: 34px var(--side) 60px; background: #06121fed; text-align: center; font-size: 17px } footer p + p, footer .goat + p { margin-top: 16px } footer > p { max-width: 74ch; margin-inline: auto } footer > p > a { display: inline-block; padding: 10px 12px } footer > p:last-child a { padding: 0 }
+.goat { display: flex; align-items: flex-end; justify-content: center; gap: 12px } #bailiff { flex: none; width: 110px; height: 126px; border: 0; background: url(media/site/goat.webp) 0 0 / 1000% 100%; cursor: pointer } #bailiff.on { animation: trot .5s steps(10) infinite } @keyframes trot { to { background-position-x: -1100px } } #crumbs { padding-bottom: 26px; text-align: left }
+.note { position: fixed; z-index: 6; left: 50%; bottom: max(24px, env(safe-area-inset-bottom)); transform: translateX(-50%); padding: 12px 20px; border-radius: 12px; background: #0c1c33f2; font-weight: 650; max-width: 88vw; opacity: 0; transition: opacity .3s; pointer-events: none } .note.on { opacity: 1 }
+@media (prefers-reduced-motion: reduce) { :root { scroll-behavior: auto } .house.won .btn.big, #bailiff.on { animation: none } }

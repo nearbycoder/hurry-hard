@@ -99,6 +99,9 @@ export class Shop {
     const make = { asks: () => this.asks(), gansey: () => this.gansey(), spring: () => this.spring(), trials: () => this.trials(), creed: () => this.creed() }[this.tab] ?? (() => this.wares(tabs.find(x => x[0] === this.tab)[2]))
     this.list.replaceChildren(); make()
     this.refresh()
+    // Say something about this page, not whatever the last one was about.
+    if (this.tab === 'creed' && !this.sim.g.creed) this.explain('A creed', 'Three ways to look at a stone. Each opens eight upgrades, a stone and a broom of its own, and you can change your mind for nothing.', null)
+    else if (this.rows.size && this.tab !== 'gansey') { const b = this.best(), id = b && this.rows.has(b.id) ? b.id : [...this.rows.keys()].find(i => s.shop[i].state === 3) ?? [...this.rows.keys()][0]; this.select(upgrades[id]) }
     // Looked at is no longer new, from the next page on.
     for (const id of this.rows.keys()) if (upgrades[id] && s.shop[id].state > 1) this.act.see('u' + id)
   }
@@ -197,8 +200,9 @@ export class Shop {
   /** What people are asking, what they have built, and what Over Skerry wants. */
   asks() {
     const { sim } = this, { g, s } = sim, put = (...x) => this.list.append(...x), again = k => { this.build(); this.list.querySelector(`[data-key=${k}]`)?.focus({ preventScroll: true }) }
+    if (s.can_finish && !g.ended) { const b = $('button', 'match', '<i class="red" aria-hidden="true"></i><span><b>The last throw</b><small>From the harbour to Over Skerry. Everybody is here.</small></span>'); b.dataset.key = 'last'; b.onclick = () => this.act.last(); b.onfocus = b.onpointerenter = () => this.explain('The last throw', 'Every lamp is lit and every match is answered. There is nothing left to do but let go of it.', null); put(b) }
     if (s.can_match) { const b = $('button', 'match', `<i class="blue" aria-hidden="true"></i><span><b>Play Over Skerry</b><small>${['', 'One end, two stones each.', 'Two ends, two stones each.', 'Two ends, three stones each, and guards up already.', 'Three ends, three stones each, on their ice.'][g.answers + 1]}</small></span>`); b.dataset.key = 'match'; b.onclick = () => this.act.match(); b.onfocus = b.onpointerenter = () => this.explain('Over Skerry want a game', 'Same plain stone for both sides, and nobody to help you. Every stone nearer the button than their best scores a point. Whoever scores throws first in the next end, so the other side gets the last stone. Lose, and they will play again for nothing.', null); put(b) }
-    else if (g.answers < C.MATCHES && g.winter > 0) put($('p', 'lead small', `<b>Over Skerry</b> will ask for a game once you have done ${C.FAVOURS_WANTED} favours this winter${s.rosettes < s.rosettes_due ? `, won ${s.rosettes_due} rosettes` : ''}${g.far < s.match_far ? ` and been ${s.match_far.toLocaleString('en-GB')} m out` : ''}. Win it and the ice opens further.`))
+    else if (g.answers < C.MATCHES && g.winter > 0) put($('p', 'lead small', `<b>Over Skerry</b> will ask for a game once you have done ${C.FAVOURS_WANTED} favours this winter${s.rosettes < s.rosettes_due ? `, won ${s.rosettes_due} ${s.rosettes_due === 1 ? 'rosette' : 'rosettes'}` : ''}${g.far < s.match_far ? ` and been ${s.match_far.toLocaleString('en-GB')} m out` : ''}. Win it and the ice opens further.`))
     put($('h3', '', `This winter ${s.thanked ? `<small>${s.thanked} done</small>` : ''}`))
     for (let i = 0; i < 3; i++) {
       const f = favours[s.asks[i]], done = g.thanks >> f.id & 1, on = g.favour === f.id + 1, b = $('button', `ask${done ? ' done' : ''}`, `<b>${f.name}</b><small>${done ? 'Done. Thank you.' : on ? 'You said yes. Press to put it down.' : f.text}</small><em>${done ? '✓' : this.amount(f.id, s.ask_goal[i])}</em>`)
@@ -215,7 +219,7 @@ export class Shop {
         for (let k = 1; k < 3; k++) {
           const w = works[i * 2 + k - 1], mine = g.works[i] === k, st = s.works[i], b = $('button', `half work${mine ? ' s4' : st === 3 ? ' s5' : st === 2 ? ' s3' : ' s2'}`, `<i class="glyph" aria-hidden="true">${GLYPH[w.key]}</i><span class="what"><b>${w.name}</b><small>${mine ? 'Built' : st === 3 ? 'Swap, free' : ''}</small></span><span class="price">${[2, 2, 3, 3, 4][i]} goodwill</span>`)
           b.dataset.key = 'work' + w.id
-          b.onfocus = b.onpointerenter = () => { this.explain(w.name, w.text, null); this.about.insertAdjacentHTML('beforeend', `<p class="goal">${[150, 380, 700, 1100, 1600][i]} m down every throw, wherever you start.</p>`) }
+          b.onfocus = b.onpointerenter = () => { this.explain(w.name, w.text, null); this.about.insertAdjacentHTML('beforeend', `<p class="goal">${[150, 350, 600, 880, 1200][i]} m down every throw, wherever you start.</p>`) }
           b.onclick = () => { if (mine || !sim.build(i, k)) return this.act.sound('no'); this.act.sound('build'); sim.shop(); this.act.knitted(); again('work' + w.id) }
           pair.append(b); if (k === 1) pair.append($('i', 'or', 'or'))
         }
@@ -286,7 +290,7 @@ export class Shop {
     for (const b of this.tabsEl.children) {
       const t = tabs.find(x => x[0] === b.dataset.tab), id = t[0]
       const mine = u => this.tabOf(u.id) === (id === 'creed' ? 4 + g.creed : t[2])
-      const why = id === 'asks' ? !!s.can_match || [...s.works].includes(2) || !g.favour && s.thanked < C.FAVOURS_WANTED : id === 'gansey' ? stitches.some(k => s.chart[k.id].state === 3) : id === 'trials' ? !g.ended && s.rosettes < s.rosettes_due : id === 'spring' ? !!s.can_thaw && g.winter_far >= this.sim.edge() - 5 : id === 'creed' && !g.creed || (upgrades.some(u => mine(u) && this.isNew(u)) || !!big && mine(big))
+      const why = id === 'asks' ? !!s.can_match || !!s.can_finish && !g.ended || [...s.works].includes(2) || !g.favour && s.thanked < C.FAVOURS_WANTED : id === 'gansey' ? stitches.some(k => s.chart[k.id].state === 3) : id === 'trials' ? !g.ended && s.rosettes < s.rosettes_due : id === 'spring' ? !!s.can_thaw && g.winter_far >= this.sim.edge() - 5 : id === 'creed' && !g.creed || (upgrades.some(u => mine(u) && this.isNew(u)) || !!big && mine(big))
       b.classList.toggle('has', why); b.setAttribute('aria-label', b.textContent + (why ? ', something for you here' : ''))
     }
     if (this.tab === 'asks' || this.tab === 'trials') return
@@ -318,7 +322,7 @@ export class Shop {
   }
   spendAll() {
     let n = 0
-    for (; n < 80; n++) { const o = this.offers(99).find(o => !o.or); if (!o || o.state !== 3 || !this.sim.ask('buy', o.u.id)) break; this.act.bought(o.u, true) }
+    for (; n < 80; n++) { const o = this.offers(99).find(o => !o.or && o.state === 3); if (!o || !this.sim.ask('buy', o.u.id)) break; this.act.bought(o.u, true) }
     return n
   }
 }

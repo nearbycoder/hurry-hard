@@ -26,6 +26,8 @@ const panel = () => sheets.open ? 'sheet' : shop.open ? 'shop' : !$('measure').h
 const act = {
   phase: () => ui.scene ? 'scene' : phase(),
   panel,
+  /** Is this a throw that has to stop on something? */
+  stopping: () => { const { g } = sim; return !!g.matched || g.trial === C.TRIAL_BUTTON + 1 || g.trial === C.TRIAL_DRAW + 1 || !g.trial && [C.FAV_POST, C.FAV_LETTERS].includes(g.favour - 1) },
   wake: () => audio.wake(),
   press() {
     if (ui.scene === 'credits') return
@@ -46,7 +48,7 @@ const act = {
   },
   cancel() { ui.wind = -1 },
   shout() { if (!panel() && sim.shout()) input.buzz(.5, .8, 220) },
-  back(all) { if (sheets.open) all ? (sheets.hide(), act.resume()) : sheets.back(); else if (shop.open) closeShop(); else if (ui.scene === 'credits') endCredits(); else if (panel() === 'measure') act.menu() },
+  back(all) { if (sheets.open) all ? sheets.hide() : sheets.back(); else if (shop.open) closeShop(); else if (ui.scene === 'credits') endCredits(); else if (panel() === 'measure') act.menu() },
   menu() { if (ui.scene === 'credits') return endCredits(); ui.wind = -1; sheets.show('menu'); ui.paused = true; audio.pause(true) },
   resume() { ui.paused = false; audio.pause(false) },
   lost() { if (!sheets.open) { sheets.show('lost'); ui.paused = true; audio.pause(true) } },
@@ -100,18 +102,27 @@ function focusMove(dx, dy) {
   const a = document.activeElement
   if (!all.includes(a)) return all[0]?.focus()
   const r = a.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2
-  let best = null, least = 1e9
-  for (const e of all) {
-    if (e === a) continue
-    const q = e.getBoundingClientRect()
-    const ex = dx ? (dx > 0 ? q.left - r.right : r.left - q.right) : 0, ey = dy ? (dy > 0 ? q.top - r.bottom : r.top - q.bottom) : 0
-    const along = (q.left + q.width / 2 - x) * dx + (q.top + q.height / 2 - y) * dy
-    if (along < 4 || (dx ? ex : ey) < -Math.min(dx ? r.width : r.height, dx ? q.width : q.height) * .6) continue
-    const off = dx ? Math.max(0, q.top - r.bottom, r.top - q.bottom) + Math.abs(q.top + q.height / 2 - y) * .3 : Math.max(0, q.left - r.right, r.left - q.right) + Math.abs(q.left - r.left) * .05
-    const d = Math.max(0, dx ? ex : ey) + off * 2.2
-    if (d < least) { least = d; best = e }
+  // Sideways stays in the row of tabs, or in the list. Up and down cross over,
+  // and always arrive at the tab whose page is showing.
+  const part = e => e.closest('.tabs, .list, #quick, #sheet') ?? root, home = part(a), tabs = root.querySelector('.tabs')
+  const seek = pool => {
+    let best = null, least = 1e9
+    for (const e of pool) {
+      if (e === a) continue
+      const q = e.getBoundingClientRect()
+      const ex = dx ? (dx > 0 ? q.left - r.right : r.left - q.right) : 0, ey = dy ? (dy > 0 ? q.top - r.bottom : r.top - q.bottom) : 0
+      const along = (q.left + q.width / 2 - x) * dx + (q.top + q.height / 2 - y) * dy
+      if (along < 4 || (dx ? ex : ey) < -Math.min(dx ? r.width : r.height, dx ? q.width : q.height) * .6) continue
+      const off = dx ? Math.max(0, q.top - r.bottom, r.top - q.bottom) + Math.abs(q.top + q.height / 2 - y) * .3 : Math.max(0, q.left - r.right, r.left - q.right) + Math.abs(q.left - r.left) * .05
+      const d = Math.max(0, dx ? ex : ey) + off * 2.2
+      if (d < least) { least = d; best = e }
+    }
+    return best
   }
+  let best = home !== tabs || dx ? seek(all.filter(e => part(e) === home)) : null
+  if (!best && dy) best = seek(all.filter(e => part(e) !== home))
   if (!best && dy) { const i = all.indexOf(a) + dy; best = all[i] }
+  if (best && tabs && home !== tabs && part(best) === tabs) best = tabs.querySelector('[aria-selected=true]') ?? best
   if (best) { best.focus({ preventScroll: true }); best.scrollIntoView({ block: 'nearest', inline: 'nearest' }); audio.play('tick') }
 }
 
@@ -125,7 +136,7 @@ function guide(dt) {
   if (panel() || ui.scene) return hint('')
   if (g.matched && f === 'watch') return hint(g.sent > 1 || g.end > 1 ? '' : 'Their stone first. A point for every stone nearer than their best.')
   if (g.matched && f === 'ready' && ui.wind < 0) return hint(`${p.hold}. A gentle throw: the lights show where it stops unswept.`)
-  if (g.matched && f === 'slide') return hint(g.since < 6 ? 'Sweep to carry it further. Lift the broom to let it stop.' : '')
+  if (act.stopping() && f === 'slide') return hint(g.since < 6 ? `Sweep to carry it further. ${p.lift} to let it stop.` : '')
   if (f === 'ready') return hint(ui.wind >= 0 ? 'Let go on the green' : g.throws < 4 ? `${p.hold}. Let go on the green.` : g.throws < 7 ? `${p.hold}, ${p.aim}` : '')
   if (f === 'rest' && g.since > .7) return hint(g.throws < 12 || g.trial ? `${p.next} to throw again` : '')
   if (f === 'slide' && g.throws < 8 && !ui.auto) {
@@ -137,7 +148,7 @@ function guide(dt) {
     if (g.broom.puff < .12) return hint('Out of breath. Ease off for a moment.')
     if (s.ice === C.ICE_FROST || s.ice === C.ICE_SLUSH) return hint('Rough ice. Steer off it, or scrub hard.')
   }
-  if (f === 'slide' && g.breath >= 1 && g.crew[0].here && !options.seen.includes('called')) return hint(input.mode === 'touch' ? 'Tap HURRY HARD! and the crew sweeps twice as hard' : `${p.shout[0].toUpperCase() + p.shout.slice(1)} to shout “Hurry hard!” and the crew sweeps twice as hard`)
+  if (f === 'slide' && g.breath >= 1 && g.crew[0].here && !options.seen.includes('called')) return hint(input.mode === 'touch' ? 'Tap HURRY HARD! and the stone all but flies' : `${p.shout[0].toUpperCase() + p.shout.slice(1)} to shout “Hurry hard!” and the stone all but flies`)
   hint('')
 }
 
@@ -486,10 +497,10 @@ async function begin() {
   engine = await new Engine($('view'), ui.tier).load('assets/'); bar(.8)
   stage = new Stage(engine, sim)
   talk = new Talk(sim, audio, options, $('caps'))
-  sheets = new Sheets($('sheet'), options, { resume: act.resume, trial: () => sim.g.trial ? 'trial' : sim.g.finale ? 'throw' : sim.g.matched ? 'match' : '', leave, sound: k => audio.play(k), changed, tier: () => `Now ${ui.tier}.`, text: () => saves.text(),
+  sheets = new Sheets($('sheet'), options, { resume: act.resume, trial: () => sim.g.trial ? 'trick shot' : sim.g.finale ? 'throw' : sim.g.matched ? 'match' : '', leave, sound: k => audio.play(k), changed, tier: () => `Now ${ui.tier}.`, text: () => saves.text(),
     load: t => { const r = saves.read(t); if (!r.bad) { sim.ready(); stage.newWinter(); stage.cut(); saves.keep(); chips(); offers(); audio.play('knit') } return r.bad },
     wipe: () => { saves.forget(); options.seen = []; sim.start(1926); stage.newWinter(); stage.cut(); act.resume(); chips(); offers(); $('title').hidden = false; $('title').classList.remove('gone'); $('result').classList.remove('on') } })
-  shop = new Shop($('shop'), sim, { match: startMatch, asked: f => { saves.keep(); talk.tell('asks', f.key) }, seen: k => options.seen.includes(k), see: k => { if (!options.seen.includes(k)) options.seen = [...options.seen, k] }, close: closeShop, sound: k => audio.play(k), thaw, trial, knitted: () => saves.keep(), creed: () => { if (!options.seen.includes('creed')) { options.seen = [...options.seen, 'creed']; talk.tell('scene', 'creed') } }, bought: (u, quiet, swap) => { if (!quiet) audio.play(swap ? 'pick' : 'buy'); saves.keep() } })
+  shop = new Shop($('shop'), sim, { match: startMatch, last: () => { closeShop(); lastThrow() }, asked: f => { saves.keep(); talk.tell('asks', f.key) }, seen: k => options.seen.includes(k), see: k => { if (!options.seen.includes(k)) options.seen = [...options.seen, k] }, close: closeShop, sound: k => audio.play(k), thaw, trial, knitted: () => saves.keep(), creed: () => { if (!options.seen.includes('creed')) { options.seen = [...options.seen, 'creed']; talk.tell('scene', 'creed') } }, bought: (u, quiet, swap) => { if (!quiet) audio.play(swap ? 'pick' : 'buy'); saves.keep() } })
   input = new Input($('view'), act, options)
   needle = dial($('measure').querySelector('svg'))
   const m = $('measure').querySelector('button')
