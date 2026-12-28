@@ -126,7 +126,7 @@ void main() {
   // of it: a gate post that would is cut away, softly, for as long as it does.
   vec3 aim = uStone.xyz + vec3(0., .3, -1.6) - uEye.xyz; float far = length(aim); aim /= far;
   float deep = dot(-toEye, aim), off = length(-toEye - aim * deep) / max(deep, .1) * far;
-  if (deep > 0. && hash1(gl_FragCoord.xy + 7.) < ramp(2.7, 1.9, off) * ramp(far - 1.95, far - 2.4, deep)) discard;
+  if (aim.z < 0. && deep > 0. && hash1(gl_FragCoord.xy + 7.) < ramp(2.7, 1.9, off) * ramp(far - 1.95, far - 2.4, deep)) discard;
 #endif
 #endif
   vec3 base = tint.rgb * tint.rgb;

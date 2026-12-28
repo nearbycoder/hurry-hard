@@ -18,8 +18,11 @@ export class Audio {
     if (!X) return
     const c = this.ctx = new X({ latencyHint: 'interactive' })
     const gain = (to, v = 1) => { const g = c.createGain(); g.gain.value = v; g.connect(to); return g }
-    const lim = c.createDynamicsCompressor(); lim.threshold.value = -7; lim.ratio.value = 12; lim.attack.value = .003; lim.release.value = .2; lim.connect(c.destination)
-    this.master = gain(lim); this.fx = gain(this.master); this.music = gain(this.master); this.duck = gain(this.music); this.voices = gain(this.master)
+    const lim = c.createDynamicsCompressor(); lim.threshold.value = -7; lim.ratio.value = 12; lim.attack.value = .003; lim.release.value = .2; 
+    // The first few milliseconds of a crash get past any limiter, so a soft ceiling follows it.
+    const roof = c.createWaveShaper(); roof.curve = Float32Array.from({ length: 2049 }, (_, i) => { const x = i / 1024 - 1, a = Math.abs(x); return a < .7 ? x : Math.sign(x) * (.7 + .28 * Math.tanh((a - .7) / .28)) }); roof.connect(c.destination)
+    lim.connect(gain(roof, .78))
+    this.master = gain(lim); this.room = gain(this.master); this.fx = gain(this.room); this.music = gain(this.master); this.duck = gain(this.music); this.voices = gain(this.master)
     // One shared room: a valley.
     const room = c.createConvolver(), len = c.sampleRate * 2.4, ir = c.createBuffer(2, len, c.sampleRate)
     for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); let lp = 0; for (let i = 0; i < len; i++) { const t = i / c.sampleRate; lp += ((Math.random() * 2 - 1) - lp) * (.5 - t * .16); d[i] = lp * Math.exp(-t * 2.6) * (t < .02 ? 0 : 1) + (Math.abs(t - .31 - ch * .05) < .0007 ? .4 : 0) } }
@@ -64,7 +67,7 @@ export class Audio {
   levels() {
     if (!this.ctx) return
     const t = this.ctx.currentTime, o = this.o, set = (g, v) => g.gain.setTargetAtTime(v, t, .04)
-    set(this.master, o.mute ? 0 : 1); set(this.fx, o.fx ** 1.6 * 1.15); set(this.music, o.music ** 1.6 * .9); set(this.voices, o.voice ** 1.6 * 1.25)
+    set(this.master, o.mute ? 0 : 1); set(this.fx, o.fx ** 1.6 * 1.15); set(this.music, o.music ** 1.6 * .9); set(this.voices, o.voice ** 1.6 * 1.7)
   }
   pause(on) { this.held = on && document.hidden; if (!this.ctx) return; if (document.hidden) this.ctx.suspend(); else { this.ctx.resume(); this.master.gain.setTargetAtTime(this.o.mute ? 0 : on ? .22 : 1, this.ctx.currentTime, .08) } }
 
@@ -167,8 +170,9 @@ export class Audio {
     if (!this.ctx || !(b instanceof AudioBuffer)) return 0
     this.hush()
     this.speaking = this.clip(b, v[1], v[2], 1, 1, .05, 0, this.voices)
-    this.duck.gain.setTargetAtTime(.45, this.ctx.currentTime, .12)
-    this.speaking.onended = () => this.ctx && this.duck.gain.setTargetAtTime(1, this.ctx.currentTime, .5)
+    // Everything makes room for whoever is talking.
+    this.duck.gain.setTargetAtTime(.34, this.ctx.currentTime, .12); this.room.gain.setTargetAtTime(.5, this.ctx.currentTime, .1)
+    const mine = this.speaking; mine.onended = () => { if (!this.ctx || this.speaking && this.speaking !== mine) return; this.duck.gain.setTargetAtTime(1, this.ctx.currentTime, .5); this.room.gain.setTargetAtTime(1, this.ctx.currentTime, .35) }
     return v[2]
   }
   hush() { try { this.speaking?.stop() } catch {} this.speaking = null }

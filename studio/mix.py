@@ -118,7 +118,7 @@ run('-i', FILM + 'mix.wav', '-af', f"alimiter=limit=.7:level=false,loudnorm=I=-1
 if 'sound' in sys.argv: sys.exit()
 
 # ---- picture ----
-ins = sum([['-i', f'{FILM}{n}.mp4'] for n, _ in CUT], []); chain = ''.join(f"[{i}:v]trim=0:{s},setpts=PTS-STARTPTS,fps=60,scale=1920:1080:flags=lanczos,setsar=1[v{i}];" for i, (n, s) in enumerate(CUT)) + ''.join(f'[v{i}]' for i in range(len(CUT))) + f"concat=n={len(CUT)}:v=1,fade=t=in:st=0:d=0.5,fade=t=out:st={TOTAL - .7}:d=0.7"
+ins = sum([['-i', f'{FILM}{n}.mp4'] for n, _ in CUT], []); chain = ''.join(f"[{i}:v]trim=0:{s},setpts=PTS-STARTPTS,fps=60,scale=1920:1080:flags=lanczos:out_range=tv,format=yuv420p,setsar=1[v{i}];" for i, (n, s) in enumerate(CUT)) + ''.join(f'[v{i}]' for i in range(len(CUT))) + f"concat=n={len(CUT)}:v=1,fade=t=in:st=0:d=0.5,fade=t=out:st={TOTAL - .7}:d=0.7"
 for h, crf, rate_ in ((1080, 23, '5200k'), (720, 25, '2400k')):
     run(*ins, '-i', FILM + 'final.wav', '-filter_complex', chain + (f',scale=-2:{h}:flags=lanczos' if h != 1080 else '') + '[v]', '-map', '[v]', '-map', f'{len(CUT)}:a', '-c:v', 'libx264', '-preset', 'slow', '-crf', str(crf), '-maxrate', rate_, '-bufsize', '9M', '-pix_fmt', 'yuv420p', '-profile:v', 'high', '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', '-t', str(TOTAL), f'{OUT}trailer-{h}.mp4')
 NAME = {'N': 'Narrator', 'U': 'Una', 'M': 'Morven', 'T': 'Tam'}

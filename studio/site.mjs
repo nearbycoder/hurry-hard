@@ -24,7 +24,7 @@ const jpg = (from, to, w, q = 4) => execFileSync('ffmpeg', ['-y', '-v', 'error',
 const clip = async (name, at, frames) => {
   const f = await open({ width: 1280, height: 720, fps: 30 }); await bare(f); await there(f, at)
   f.roll(`.work/shots/${name}.mp4`, { crf: 14 }); for (let i = 0; i < frames; i++) await f.frame(); await f.close()
-  execFileSync('ffmpeg', ['-y', '-v', 'error', '-i', `.work/shots/${name}.mp4`, '-an', '-vf', 'scale=960:-2:flags=lanczos', '-c:v', 'libx264', '-crf', '27', '-preset', 'slow', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', `${OUT}clip-${name}.mp4`])
+  execFileSync('ffmpeg', ['-y', '-v', 'error', '-i', `.work/shots/${name}.mp4`, '-an', '-vf', 'scale=960:-2:flags=lanczos:out_range=tv,format=yuv420p', '-c:v', 'libx264', '-crf', '27', '-preset', 'slow', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', `${OUT}clip-${name}.mp4`])
   execFileSync('ffmpeg', ['-y', '-v', 'error', '-ss', '2', '-i', `.work/shots/${name}.mp4`, '-frames:v', '1', '-vf', 'scale=960:-2', '-q:v', '4', `${OUT}clip-${name}.jpg`]); console.log(name)
 }
 if (process.argv[1].endsWith('site.mjs')) {
