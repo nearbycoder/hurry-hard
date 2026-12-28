@@ -403,10 +403,10 @@ export class Stage {
     const add = (n, o, up = 2, out = 3) => { for (let i = 0; i < n * m.rate; i++) m.add(x + r() * .8, h + .3 + Math.random() * .9, y + r() * .6, r() * out * 2, Math.random() * up * 1.6 + .4, vy * (.3 + .5 * Math.random()) + r() * out, typeof o === 'function' ? o() : o) }
     if (kind === C.BELL) add(16, () => ({ life: .8, size: .035, col: [1, .72, .25], a: .8, kind: 3, fall: .1 }), 2.4, 1.6)
     if (kind === C.LANTERN || kind === C.HIT_GOLD) { add(46, () => ({ life: .7 + Math.random() * .5, size: .014 + .03 * Math.random(), col: [.7, 1, 1], a: .95, kind: 2 }), 3, 4); add(kind === C.HIT_GOLD ? 60 : 20, () => ({ life: 1.1, size: .05, col: [1, .55, .15], a: .8, kind: 3, fall: .05 }), 3, 2) }
-    if (kind === C.SNOWMAN || kind === C.MOUND || kind === C.HIT_BANK || kind === C.HUT) add(kind === C.HIT_BANK ? 26 : 40, () => ({ life: .8 + Math.random() * .7, size: .10 + .12 * Math.random(), grow: .7, col: [.86, .93, 1], a: .32, kind: 0, fall: .35 }), 2.4, 3.2)
+    if (kind === C.SNOWMAN || kind === C.MOUND || kind === C.HIT_BANK || kind === C.HUT) add(kind === C.HIT_BANK ? 26 : 40, () => ({ life: .8 + Math.random() * .7, size: .07 + .10 * Math.random(), grow: .55, col: [.62, .70, .82], a: .2, kind: 0, fall: .35 }), 2.4, 3.2)
     if (kind === C.BARREL || kind === C.HUT) for (let i = 0; i < 12; i++) this.bits.push({ name: i % 3 ? 'stave' : 'fish', x, h: h + .5, y, vx: r() * 6, vh: 2.5 + Math.random() * 3.4, vy: vy * (.35 + .4 * Math.random()), a: Math.random() * 6, b: Math.random() * 6, va: r() * 14, vb: r() * 14, t: 2.6 })
     if (kind === C.CRACK || kind === C.HIT_STONE) add(34, () => ({ life: .6, size: .008 + .014 * Math.random(), col: [.8, .97, 1], a: .95, kind: 2 }), 2, 4)
-    if (kind === C.SEAL) add(14, () => ({ life: .8, size: .10, grow: .5, col: [.9, .95, 1], a: .25, kind: 0, fall: .3 }), 1.5, 2)
+    if (kind === C.SEAL) add(14, () => ({ life: .8, size: .08, grow: .4, col: [.66, .74, .86], a: .18, kind: 0, fall: .3 }), 1.5, 2)
     if (this.bits.length > 90) this.bits.splice(0, this.bits.length - 90)
     this.cam.shake = Math.min(1.6, this.cam.shake + power * .5 * this.shake)
   }

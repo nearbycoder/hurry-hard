@@ -1,6 +1,7 @@
 // The page is one long sheet of ice. Scrolling sends a stone down it; rubbing
 // the ice in front of the stone wets it, and wet ice carries further and pulls
 // the stone that way, just as it does in the game.
+import { SAFE } from './play/js/gfx/safe.js'
 const $ = s => document.querySelector(s), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + (b - a) * t, ease = t => (t = clamp(t, 0, 1), t * t * (3 - 2 * t))
 const calm = matchMedia('(prefers-reduced-motion: reduce)'), run = $('#run'), ctx = run.getContext('2d')
 let W = 1, H = 1, S = 1, dpr = 1, long = 1, lanes = [], things = []
@@ -27,47 +28,46 @@ const ice = (() => {
   if (!gl) return null
   const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(o)); gl.attachShader(pr, o) }, pr = gl.createProgram()
   sh(gl.VERTEX_SHADER, 'attribute vec2 p; void main(){ gl_Position = vec4(p, 0., 1.); }')
-  sh(gl.FRAGMENT_SHADER, `precision highp float;
-uniform vec2 uSize; uniform float uTop, uLong, uTime, uSky; uniform sampler2D uFilm;
-vec2 h2(vec2 p) { p = vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3))); return fract(sin(p) * 43758.5453); }
+  sh(gl.FRAGMENT_SHADER, `precision highp float; precision highp sampler2D;
+uniform vec2 uSize; uniform float uTop, uLong, uTime, uSky; uniform sampler2D uFilm;${SAFE}vec2 h2(vec2 p) { p = vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3))); return fract(sin(p) * 43758.5453); }
 float n2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h2(i).x, h2(i + vec2(1, 0)).x, f.x), mix(h2(i + vec2(0, 1)).x, h2(i + 1.).x, f.x), f.y); }
 float fbm(vec2 p) { float v = 0., a = .5; for (int i = 0; i < 4; i++) { v += a * n2(p); p = p * 2.03 + 7.1; a *= .5; } return v; }
 // How near the closest crack is: the edge between two cells.
 float crack(vec2 p) {
   p += (vec2(n2(p * 5.), n2(p * 5. + 9.)) - .5) * .07;
-  vec2 i = floor(p), f = fract(p), mg, mr; float md = 8.;
+  vec2 i = floor(p), f = fract(p), mg = vec2(0.), mr = vec2(0.); float md = 8.;
   for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 g = vec2(x, y), r = g + h2(i + g) - f; float d = dot(r, r); if (d < md) { md = d; mr = r; mg = g; } }
   md = 8.;
-  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 g = mg + vec2(x, y), r = g + h2(i + g) - f; if (dot(mr - r, mr - r) > .0001) md = min(md, dot(.5 * (mr + r), normalize(r - mr))); }
+  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 g = mg + vec2(x, y), r = g + h2(i + g) - f; if (dot(mr - r, mr - r) > .0001) md = min(md, dot(.5 * (mr + r), unit(r - mr))); }
   return md;
 }
 void main() {
   vec2 s = vec2(gl_FragCoord.x, uSize.y - gl_FragCoord.y), q = vec2(s.x - uSize.x * .5, s.y + uTop); // page pixels
   float go = q.y / uLong; vec2 p = q / 330.;
-  vec4 f = texture2D(uFilm, vec2(s.x / uSize.x, (s.y + uTop) / uLong)); float wet = smoothstep(.02, .5, f.r);
-  vec3 deep = mix(mix(vec3(.004, .016, .036), vec3(.006, .060, .082), smoothstep(.15, .55, go)), vec3(.003, .014, .032), smoothstep(.72, .95, go));
-  vec3 body = mix(vec3(.035, .20, .27), vec3(.06, .42, .46), smoothstep(.2, .5, go) * (1. - smoothstep(.7, .95, go)));
-  vec3 c = mix(deep, body, .03 + .42 * pow(fbm(p * .8 + 3.), 2.6));
+  vec4 f = texture2D(uFilm, vec2(s.x / uSize.x, (s.y + uTop) / uLong)); float wet = ramp(.02, .5, f.r);
+  vec3 deep = mix(mix(vec3(.004, .016, .036), vec3(.006, .060, .082), ramp(.15, .55, go)), vec3(.003, .014, .032), ramp(.72, .95, go));
+  vec3 body = mix(vec3(.035, .20, .27), vec3(.06, .42, .46), ramp(.2, .5, go) * (1. - ramp(.7, .95, go)));
+  vec3 c = mix(deep, body, .03 + .42 * power(fbm(p * .8 + 3.), 2.6));
   // Three sheets of cracks, each deeper and slower than the last.
   for (int i = 0; i < 3; i++) {
     float z = float(i), par = z * .13; vec2 w = vec2(q.x * (1. - par * .5), (q.y - (uTop + uSize.y * .5) * par) * 1.4) / (760. - z * 190.) + z * 17.3;
-    float d = crack(w), thick = .4 + 1.2 * n2(w * 2.3), line = smoothstep((.0042 + z * .006) * thick, 0., d), glow = exp(-d * (30. - z * 6.)), here = smoothstep(.34, .62, n2(w * .9 + 4.));
+    float d = crack(w), thick = .4 + 1.2 * n2(w * 2.3), line = ramp((.0042 + z * .006) * thick, 0., d), glow = exp(-d * (30. - z * 6.)), here = ramp(.34, .62, n2(w * .9 + 4.));
     // A crack is a sheet standing in the ice, so its lower side is lit too.
     c += (body * 1.5 + .06) * (line * (.95 - z * .3) + glow * .16 * thick) * (1. - z * .25) * here;
   }
   // Bubbles that rose in the autumn and never got out.
   vec2 bw = vec2(q.x, q.y - (uTop + uSize.y * .5) * .08) / 58., bi = floor(bw), r = h2(bi + 3.);
-  if (r.x > .86 && n2(bi * .13) > .52) { float d = length(fract(bw) - .5 - (h2(bi) - .5) * .5), R = .07 + .2 * r.y * r.y; c += vec3(.35, .62, .68) * (smoothstep(R, R - .035, d) * .16 + smoothstep(.045, 0., abs(d - R)) * .42); }
+  if (r.x > .86 && n2(bi * .13) > .52) { float d = length(fract(bw) - .5 - (h2(bi) - .5) * .5), R = .07 + .2 * r.y * r.y; c += vec3(.35, .62, .68) * (ramp(R, R - .035, d) * .16 + ramp(.045, 0., abs(d - R)) * .42); }
   // The sky in it. Frost scatters this; a swept path gives it back clean.
-  float sway = fbm(vec2(p.x * 1.1 + uTime * .018, p.y * .16 - uTop * .0007 + uTime * .025)), band = pow(clamp(1. - abs(sway - .5) * 5., 0., 1.), 2.), rays = .55 + .45 * n2(vec2(q.x * .035 + sway * 9., uTime * .22));
-  vec3 aur = mix(vec3(.05, .95, .55), vec3(.42, .22, .95), smoothstep(.35, .75, fbm(p * .5 + 20.))) * band * rays;
-  float frost = smoothstep(.36, .82, fbm(p * 2.1 + 40.)) * .8 + .16 * n2(q * .5) * n2(p * 6.); frost *= 1. - wet;
+  float sway = fbm(vec2(p.x * 1.1 + uTime * .018, p.y * .16 - uTop * .0007 + uTime * .025)), band = power(clamp(1. - abs(sway - .5) * 5., 0., 1.), 2.), rays = .55 + .45 * n2(vec2(q.x * .035 + sway * 9., uTime * .22));
+  vec3 aur = mix(vec3(.05, .95, .55), vec3(.42, .22, .95), ramp(.35, .75, fbm(p * .5 + 20.))) * band * rays;
+  float frost = ramp(.36, .82, fbm(p * 2.1 + 40.)) * .8 + .16 * n2(q * .5) * n2(p * 6.); frost *= 1. - wet;
   c += aur * uSky * (.20 + .85 * wet) * (1. - frost * .6);
   c = mix(c, vec3(.44, .60, .70), frost * .17);
   float rim = clamp((texture2D(uFilm, vec2((s.x + 5.) / uSize.x, (s.y + uTop) / uLong)).r - f.r) * 3., -1., 1.);
   c += vec3(.5, .8, .85) * abs(rim) * .10 + wet * vec3(.015, .06, .07);
-  c = c / (1. + c * .35); c = pow(c, vec3(.4545)) * 1.02 - .02;
-  float a = smoothstep(uSize.y * .52, uSize.y * .80, s.y + uTop); // the shore is a photograph
+  c = c / (1. + c * .35); c = power(c, .4545) * 1.02 - .02;
+  float a = ramp(uSize.y * .52, uSize.y * .80, s.y + uTop); // the shore is a photograph
   gl_FragColor = vec4(c * a, a);
 }`)
   gl.linkProgram(pr); gl.useProgram(pr)

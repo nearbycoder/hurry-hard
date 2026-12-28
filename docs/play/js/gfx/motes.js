@@ -9,9 +9,9 @@ layout(location=2) in vec4 iCol;   // colour, opacity
 out vec2 vQ; out vec4 vC; out vec3 vRel; flat out float vK;
 void main() {
   vec2 q = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2. - 1.;
-  vec3 f = normalize(uEye.xyz - iPos.xyz), r = normalize(cross(vec3(0., 1., 0.), f)), u = cross(f, r);
+  vec3 f = unit(uEye.xyz - iPos.xyz), r = unit(cross(vec3(0., 1., 0.), f)), u = cross(f, r);
   vec3 v = iVel.xyz; v -= f * dot(v, f); float l = length(v);
-  if (l > .001) { vec3 d = v / l; r = cross(d, f); u = d * (1. + l); }
+  if (l > .001) { vec3 d = v / max(l, 1e-4); r = cross(d, f); u = d * (1. + l); }
   vec3 p = iPos.xyz + (r * q.x + u * q.y) * iPos.w;
   vQ = q; vC = iCol; vRel = p; vK = iVel.w;
   gl_Position = uVP * vec4(p, 1.);
@@ -24,13 +24,15 @@ void main() {
   float a = vC.a, d = length(uEye.xyz - vRel);
   vec3 lit = uAmbUp.rgb * 1.1 + uSunCol.rgb * .42;
   vec3 col;
-  if (vK < .5) { a *= 1. - r; a *= a; col = vC.rgb * lit; }                       // powder
+  if (vK < .5) {                                                                    // powder, in ragged clumps
+    float n = texture(uNoise, vQ * .21 + vC.a * 5. + vRel.xy * .05).r; a *= ramp(1., .0, r) * ramp(.22, .8, n + (1. - r) * .3); col = vC.rgb * lit;
+  }
   else if (vK < 1.5) {                                                              // breath and mist
     float n = texture(uNoise, vQ * .17 + vC.rg * 3. + uEye.w * .02).r;
-    a *= smoothstep(1., .1, r) * smoothstep(.18, .75, n + (1. - r) * .35); col = lit * 1.1;
-  } else if (vK < 2.5) { a *= smoothstep(1., .5, r); col = vC.rgb * lit * 2.2; }   // chips of ice
-  else { a *= pow(1. - r, 3.); col = vC.rgb * 5.; }                                 // sparks and glow
-  a *= smoothstep(.25, 1.1, d);
+    a *= ramp(1., .1, r) * ramp(.18, .75, n + (1. - r) * .35); col = lit * 1.1;
+  } else if (vK < 2.5) { a *= ramp(1., .5, r); col = vC.rgb * lit * 2.2; }   // chips of ice
+  else { a *= power(1. - r, 3.); col = vC.rgb * 5.; }                                 // sparks and glow
+  a *= ramp(.25, 1.1, d);
   col = haze(col, vRel);
   o = vec4(col * a, vK > 2.5 ? 0. : a);
 }
@@ -49,11 +51,11 @@ void main() {
   vec2 q = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2. - 1.;
   float d = length(p - uEye.xyz);
   float s = .011 + .016 * h(i + .9);
-  vec3 f = normalize(uEye.xyz - p), r = normalize(cross(vec3(0., 1., 0.), f)), u = cross(f, r);
+  vec3 f = unit(uEye.xyz - p), r = unit(cross(vec3(0., 1., 0.), f)), u = cross(f, r);
   // Flakes smear towards the camera at speed.
   vec3 mv = vec3(0., 0., 1.) * uIce.w * .012; mv -= f * dot(mv, f); float l = length(mv);
-  if (l > .01) { vec3 dd = mv / l; r = cross(dd, f); u = dd * (1. + l / s * .5); }
-  vQ = q; vA = smoothstep(.8, 3., d) * smoothstep(24., 12., d);
+  if (l > .01) { vec3 dd = mv / max(l, 1e-4); r = cross(dd, f); u = dd * (1. + l / s * .5); }
+  vQ = q; vA = ramp(.8, 3., d) * ramp(24., 12., d);
   gl_Position = uVP * vec4(p + (r * q.x + u * q.y) * s, 1.);
 }
 `
@@ -99,7 +101,7 @@ export class Motes {
       const u = p[k + 6] / p[k + 7], j = n++ * 12, kind = p[k + 14] % 10, st = kind === 2 || kind === 3 ? .012 : kind === 0 ? .02 : 0
       out[j] = p[k] - o.x; out[j + 1] = p[k + 1] - o.h; out[j + 2] = -(p[k + 2] - o.y); out[j + 3] = p[k + 8]
       out[j + 4] = (p[k + 3] - vel[0]) * st / (p[k + 8] + .02); out[j + 5] = p[k + 4] * st / (p[k + 8] + .02); out[j + 6] = -(p[k + 5] - vel[2]) * st / (p[k + 8] + .02); out[j + 7] = kind
-      out[j + 8] = p[k + 10]; out[j + 9] = p[k + 11]; out[j + 10] = p[k + 12]; out[j + 11] = p[k + 13] * Math.min(1, u * 2.2) * (kind === 1 ? Math.min(1, (1 - u) * 6) : 1)
+      out[j + 8] = p[k + 10]; out[j + 9] = p[k + 11]; out[j + 10] = p[k + 12]; out[j + 11] = p[k + 13] * Math.min(1, u * 2.2) * (kind === 0 && p[k + 9] ? Math.max(0, 1 - p[k + 9] * (p[k + 7] - p[k + 6]) / p[k + 8]) * 1.5 : 1) * (kind === 1 ? Math.min(1, (1 - u) * 6) : 1)
     }
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.disable(gl.CULL_FACE)
     this.mesh.instances(out, n)

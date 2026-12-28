@@ -7,7 +7,7 @@ import { serve } from '../tools/serve.mjs'
 
 export async function open({ width = 1280, height = 720, fps = 30, scale = 1, touch = false, query = '?test' } = {}) {
   const { server, addr } = await serve()
-  const browser = await chromium.launch({ args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio', '--autoplay-policy=no-user-gesture-required'] })
+  const browser = await chromium.launch({ args: ['--use-angle=' + (process.env.ANGLE ?? 'metal'), '--enable-unsafe-swiftshader', '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio', '--autoplay-policy=no-user-gesture-required'] })
   const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: scale, hasTouch: touch })
   const page = await ctx.newPage()
   page.on('pageerror', e => console.log('ERR', e.message))

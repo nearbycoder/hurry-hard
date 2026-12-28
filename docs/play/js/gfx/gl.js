@@ -1,4 +1,6 @@
 // A small WebGL2 toolkit: programs with cached uniforms, targets, meshes.
+import { SAFE } from './safe.js'
+
 export class GL {
   constructor(canvas) {
     const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, depth: false, stencil: false, powerPreference: 'high-performance', preserveDrawingBuffer: false })
@@ -17,7 +19,7 @@ export class GL {
     const gl = this.gl
     const make = (type, src) => {
       const s = gl.createShader(type)
-      gl.shaderSource(s, `#version 300 es\nprecision highp float;\nprecision highp int;\nprecision highp sampler2D;\nprecision highp sampler2DShadow;\n${defines}\n${src}`)
+      gl.shaderSource(s, `#version 300 es\nprecision highp float;\nprecision highp int;\nprecision highp sampler2D;\nprecision highp sampler2DShadow;\n${defines}\n${SAFE}\n${src}`)
       gl.compileShader(s)
       return s
     }

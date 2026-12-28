@@ -3,23 +3,26 @@ import { FULL } from './sky.js'
 
 const AO = /* glsl */`${FRAME}${NOISE}
 in vec2 vUV; out vec4 o; uniform sampler2D uDepth;
-vec3 at(vec2 uv) { float z = textureLod(uDepth, uv, 0.).r; vec4 p = uInvVP * vec4(uv * 2. - 1., z * 2. - 1., 1.); return p.xyz / p.w - uEye.xyz; }
+// This pass is half the size of the picture, so its pixels fall on the corner of
+// four depths. Snap to one of them, and rebuild from that same point.
+vec2 snap(vec2 uv) { vec2 s = vec2(textureSize(uDepth, 0)); return (floor(uv * s + .25) + .5) / s; }
+vec3 at(vec2 uv) { uv = snap(uv); float z = textureLod(uDepth, uv, 0.).r; vec4 p = uInvVP * vec4(uv * 2. - 1., z * 2. - 1., 1.); return p.xyz / p.w - uEye.xyz; }
 void main() {
-  vec3 p = at(vUV); float d = length(p);
+  vec2 c = snap(vUV); vec3 p = at(c); float d = length(p);
   if (d > 160.) { o = vec4(1.); return; }
   vec2 e = 1. / vec2(textureSize(uDepth, 0));
-  vec3 l = p - at(vUV - vec2(e.x, 0.)), r = at(vUV + vec2(e.x, 0.)) - p, b = p - at(vUV - vec2(0., e.y)), t = at(vUV + vec2(0., e.y)) - p;
-  vec3 n = normalize(cross(dot(l, l) < dot(r, r) ? l : r, dot(b, b) < dot(t, t) ? b : t));
+  vec3 l = p - at(c - vec2(e.x, 0.)), r = at(c + vec2(e.x, 0.)) - p, b = p - at(c - vec2(0., e.y)), t = at(c + vec2(0., e.y)) - p;
+  vec3 n = unit(cross(dot(l, l) < dot(r, r) ? l : r, dot(b, b) < dot(t, t) ? b : t));
   float R = .55 + d * .02, sum = 0., a0 = hash1(gl_FragCoord.xy) * 6.283;
-  float px = R / d * 1.1;
+  float px = R / max(d, .05) * 1.1;
   for (int i = 0; i < AO_TAPS; i++) {
     float k = (float(i) + .5) / float(AO_TAPS), a = a0 + float(i) * 2.39996;
-    vec2 uv = vUV + vec2(cos(a) * uRes.y / uRes.x, sin(a)) * px * k;
+    vec2 uv = c + vec2(cos(a) * uRes.y / uRes.x, sin(a)) * px * k; if (uv != clamp(uv, 0., 1.)) continue; // nothing is known past the edge
     vec3 q = at(uv) - p; float l2 = dot(q, q);
-    sum += max(dot(q, n) - .03 - .012 * d, 0.) / (l2 + .02) * smoothstep(R * R * 1.6, 0., l2);
+    sum += max(dot(q, n) - .03 - .012 * d, 0.) / (l2 + .02) * ramp(R * R * 1.6, 0., l2);
   }
   float ao = max(0., 1. - sum * 1.25 * R / float(AO_TAPS) * 1.6);
-  o = vec4(mix(ao, 1., smoothstep(60., 160., d)));
+  o = vec4(mix(ao, 1., ramp(60., 160., d)));
 }
 `
 const AO_BLUR = /* glsl */`
@@ -33,7 +36,7 @@ void main() {
   vec3 a = s(vec2(-1, -1)) + s(vec2(1, -1)) + s(vec2(-1, 1)) + s(vec2(1, 1));
   vec3 b = s(vec2(-2, 0)) + s(vec2(2, 0)) + s(vec2(0, -2)) + s(vec2(0, 2));
   vec3 c = s(vec2(0)) * .2 + a * .15 + b * .05;
-  if (uFirst > 0.) { float l = max(c.r, max(c.g, c.b)); c *= smoothstep(uFirst * .6, uFirst * 1.8, l); }
+  if (uFirst > 0.) { float l = max(c.r, max(c.g, c.b)); c *= ramp(uFirst * .6, uFirst * 1.8, l); }
   o = vec4(c, 1.);
 }
 `
@@ -60,7 +63,7 @@ void main() {
   vec3 col;
 #ifdef LENS
   // Radial smear at speed, strongest at the edges of the frame.
-  vec2 dir = (vUV - vec2(.5, .56)) * uLens.x * smoothstep(.03, .4, r2);
+  vec2 dir = (vUV - vec2(.5, .56)) * uLens.x * ramp(.03, .4, r2);
   if (uLens.x > .001) {
     float j = hash1(gl_FragCoord.xy); col = vec3(0.);
     for (int i = 0; i < 8; i++) col += texture(uColor, vUV - dir * (float(i) + j) / 8.).rgb;
@@ -76,13 +79,13 @@ void main() {
 #endif
   col += texture(uBloom, vUV).rgb * uGrade.y;
   col *= uGrade.x;
-  col *= 1. - uGrade.z * smoothstep(.12, .62, r2);
+  col *= 1. - uGrade.z * ramp(.12, .62, r2);
   col = aces(col);
   float l = luma(col);
   col = mix(vec3(l), col, uGrade.w);
   // Cool shadows, warm lamps.
-  col += vec3(-.012, .004, .028) * (1. - smoothstep(0., .45, l));
-  col = pow(max(col, 0.), vec3(1. / 2.2));
+  col += vec3(-.012, .004, .028) * (1. - ramp(0., .45, l));
+  col = power(col, 1. / 2.2);
   col += (hash1(gl_FragCoord.xy + fract(uEye.w) * 91.) - .5) * uLens.w;
   o = vec4(col * uLens.z, luma(col));
 }

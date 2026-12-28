@@ -66,7 +66,7 @@ in vec3 vRel; in vec3 vN; in vec4 vCol; in vec3 vP; in vec2 vUV; flat in uint vM
 uniform vec3 uTurquoise;
 // Bump from the noise texture on three planes, fading out with distance.
 vec3 bump(vec3 n, vec3 p, float scale, float amp, int ch) {
-  vec3 w = abs(n); w = pow(w, vec3(4.)); w /= w.x + w.y + w.z;
+  vec3 w = abs(n); w = power(w, 4.); w /= w.x + w.y + w.z;
   float e = .006 / scale * 1.5;
   vec3 q = p * scale; float d = e * scale;
   vec3 g = vec3(0.);
@@ -77,10 +77,10 @@ vec3 bump(vec3 n, vec3 p, float scale, float amp, int ch) {
   g += w.y * vec3(TG(q.xz + vec2(d, 0.)) - cy, 0., TG(q.xz + vec2(0., d)) - cy);
   g += w.z * vec3(TG(q.xy + vec2(d, 0.)) - cz, TG(q.xy + vec2(0., d)) - cz, 0.);
   g -= n * dot(g, n);
-  return normalize(n - g * amp / d * .05);
+  return unit(n - g * amp * 5.5556);
 }
 float tri(vec3 n, vec3 p, float scale, int ch) {
-  vec3 w = abs(n); w = pow(w, vec3(4.)); w /= w.x + w.y + w.z;
+  vec3 w = abs(n); w = power(w, 4.); w /= w.x + w.y + w.z;
   return w.x * texture(uNoise, p.zy * scale)[ch] + w.y * texture(uNoise, p.xz * scale)[ch] + w.z * texture(uNoise, p.xy * scale)[ch];
 }
 // Tilt a normal along the stitch directions.
@@ -88,7 +88,7 @@ vec3 along(vec3 n, vec2 g) {
   vec3 dx = dFdx(vRel), dy = dFdy(vRel); vec2 ux = dFdx(vUV), uy = dFdy(vUV);
   vec3 t = dx * uy.y - dy * ux.y, b = dy * ux.x - dx * uy.x;
   float k = inversesqrt(max(dot(t, t), dot(b, b)) + 1e-12);
-  return normalize(n - (t * g.x + b * g.y) * k);
+  return unit(n - (t * g.x + b * g.y) * k);
 }
 // Knitted Vs: returns height, and tilts in g. Fades out before it can shimmer.
 float stitch(vec2 uv, float size, out vec2 g) {
@@ -96,7 +96,7 @@ float stitch(vec2 uv, float size, out vec2 g) {
   float y = q.y + abs(sx) * 1.1;
   float row = fract(y) - .5;
   float h = (1. - 4. * row * row) * (1. - 2.6 * sx * sx * 1.4);
-  float fade = smoothstep(.55, .12, max(fwidth(q.x), fwidth(q.y)));
+  float fade = ramp(.55, .12, max(fwidth(q.x), fwidth(q.y)));
   g = vec2(sign(sx) * (abs(sx) - .26) * 2.4 + row * sign(sx), row * 2.6) * fade;
   return mix(.55, h, fade);
 }
@@ -111,25 +111,25 @@ float motif(vec2 uv) {
   return clamp(flake * step(a.y, 6.) + zig, 0., 1.);
 }
 void main() {
-  vec3 n = normalize(vN);
+  vec3 n = unit(vN);
 #ifdef MIRROR
   if (dot(vec4(vRel, 1.), uClip) < 0.) discard;
 #endif
-  vec3 toEye = uEye.xyz - vRel; float dist = length(toEye); vec3 v = toEye / dist;
+  vec3 toEye = uEye.xyz - vRel; float dist = length(toEye); vec3 v = toEye / max(dist, 1e-4);
 #if defined(INST) && !defined(MIRROR)
   // Whatever the camera would fly through dissolves first.
-  if (dist < .9 && hash1(gl_FragCoord.xy) > smoothstep(.3, .9, dist)) discard;
+  if (dist < .9 && hash1(gl_FragCoord.xy) > ramp(.3, .9, dist)) discard;
 #ifndef SKIN
   // Nothing may stand between the player and the stone, or the ice just ahead
   // of it: a gate post that would is cut away, softly, for as long as it does.
   vec3 aim = uStone.xyz + vec3(0., .3, -1.6) - uEye.xyz; float far = length(aim); aim /= far;
   float deep = dot(-toEye, aim), off = length(-toEye - aim * deep) / max(deep, .1) * far;
-  if (deep > 0. && hash1(gl_FragCoord.xy + 7.) < smoothstep(2.7, 1.9, off) * smoothstep(far - 2.3, far - 2.9, deep)) discard;
+  if (deep > 0. && hash1(gl_FragCoord.xy + 7.) < ramp(2.7, 1.9, off) * ramp(far - 2.3, far - 2.9, deep)) discard;
 #endif
 #endif
   vec3 base = vCol.rgb * vCol.rgb;
   Surface s; s.color = base; s.n = n; s.rough = .8; s.metal = 0.; s.ao = vCol.a; s.through = vec3(0.); s.sheen = 0.; s.coat = 0.; s.glow = vec3(0.);
-  float near = smoothstep(60., 8., dist);
+  float near = ramp(60., 8., dist);
 #ifdef SKIN
   // Everyone in the crowd has their own wool: turn the hue of cloth, not skin.
   if (vOwn.y > .001 && (vMat == 7u || vMat == 8u || vMat == 18u || vMat == 0u)) {
@@ -143,7 +143,7 @@ void main() {
   bool dusted = false;
   if (m == 1u) {
     float g = texture(uNoise, vec2(vUV.x * 3.2, vUV.y * .22) + seed).r, r = texture(uNoise, vec2(vUV.x * 9., vUV.y * .5)).g;
-    s.color *= .55 + .9 * g; s.color *= 1. - .35 * smoothstep(.55, .9, r);
+    s.color *= .55 + .9 * g; s.color *= 1. - .35 * ramp(.55, .9, r);
     s.n = along(n, vec2(g - .5, 0.) * 1.5 * near); s.rough = .78; dusted = true;
   } else if (m == 2u) {
     s.n = bump(n, vP, .55, .55 * near + .1, 0); s.n = mix(s.n, bump(s.n, vP, 2.7, .35, 0), near);
@@ -152,12 +152,12 @@ void main() {
     // bring the crew home. vCol.g is metres back from the ice.
     vec3 blown = vec3(vP.x + vP.z * .35, vP.y, vP.z * .26 - vP.x * .08);
     float big = texture(uNoise, vP.xz * .009).r, mid = texture(uNoise, blown.xz * .05).r, rip = texture(uNoise, blown.xz * .21).r;
-    s.n = bump(s.n, blown, .055, .7 * smoothstep(420., 30., dist), 0); s.n = bump(s.n, blown, .23, .5 * smoothstep(120., 12., dist), 0);
-    float hollow = smoothstep(.34, .66, big * .55 + mid * .45);
+    s.n = bump(s.n, blown, .055, .7 * ramp(420., 30., dist), 0); s.n = bump(s.n, blown, .23, .5 * ramp(120., 12., dist), 0);
+    float hollow = ramp(.34, .66, big * .55 + mid * .45);
     s.color = mix(vec3(.42, .54, .73), vec3(.72, .80, .90), hollow) * (.86 + .26 * rip);
     float off = vCol.g * 25.5 + (texture(uNoise, vec2(.31, vP.z * .0045)).r - .5) * 5.;
     float d1 = min(abs(off - 6.6), abs(off - 7.5)), d2 = min(abs(off - 9.4), abs(off - 9.7)), wide = fwidth(off) + .03;
-    float track = max(smoothstep(.13 + wide, .05, d1), .7 * smoothstep(.07 + wide, .02, d2)) * smoothstep(130., 40., dist);
+    float track = max(ramp(.13 + wide, .05, d1), .7 * ramp(.07 + wide, .02, d2)) * ramp(130., 40., dist);
     s.color *= 1. - .5 * track; s.ao *= (.55 + .45 * hollow) * (1. - .35 * track);
 #endif
     s.through = vec3(.42, .58, .75); s.sheen = .5; s.rough = .72;
@@ -171,9 +171,9 @@ void main() {
   } else if (m == 5u) {
     // Ailsa Craig granite: feldspar, quartz and dark mica at three sizes.
     float a = tri(n, vP, .16, 3), b = tri(n, vP + 3., .27, 3), c = tri(n, vP + 7., .21, 3), d = tri(n, vP, .5, 0);
-    vec3 g = mix(vec3(.10, .12, .165), vec3(.20, .235, .30), smoothstep(.35, .65, a));
-    g = mix(g, vec3(.62, .66, .74), smoothstep(.66, .80, b));
-    g = mix(g, vec3(.016, .02, .032), smoothstep(.64, .76, c));
+    vec3 g = mix(vec3(.10, .12, .165), vec3(.20, .235, .30), ramp(.35, .65, a));
+    g = mix(g, vec3(.62, .66, .74), ramp(.66, .80, b));
+    g = mix(g, vec3(.016, .02, .032), ramp(.64, .76, c));
     s.color = g * (.75 + .5 * d) * base * 1.9;
     // The striking band is dulled by knocks; the rest is polished.
     float strike = float(vVar) / 255.;
@@ -187,7 +187,7 @@ void main() {
     if (m == 22u) { h = tri(n, vP, 3.1, 2); s.n = bump(n, vP, 3.1, .8 * near, 2); }
     else if (m == 23u) {
       vec2 q = vec2(vUV.x + vUV.y, vUV.x - vUV.y) / .11; vec2 f = abs(fract(q) - .5);
-      float seam = smoothstep(.5, .36, max(f.x, f.y)); h = .35 + .65 * seam;
+      float seam = ramp(.5, .36, max(f.x, f.y)); h = .35 + .65 * seam;
       s.n = along(n, vec2(0.)); s.n = bump(n, vP, 1.2, .3 * near, 0);
     } else s.n = along(n, g * .42);
     s.color *= .5 + .62 * h; s.color *= .86 + .28 * tri(n, vP, .8, 0);
@@ -211,51 +211,51 @@ void main() {
   } else if (m == 14u) {
     // A block of clear ice: bright rim, bubbles, light from whatever it holds.
     float w = tri(n, vP, .9, 0), cr = tri(n, vP, .35, 1); s.n = bump(n, vP, .9, .35, 0);
-    s.color = mix(uTurquoise * .35, vec3(.75, .92, 1.), .25 + .5 * smoothstep(.55, .95, cr)); s.rough = .12; s.coat = 1.; s.through = vec3(.3, .7, .8); s.sheen = .8;
-    s.glow = vec3(1., .52, .16) * vOwn.y * (.22 + .9 * pow(max(dot(s.n, v), 0.), 2.)) * (.7 + .6 * w);
+    s.color = mix(uTurquoise * .35, vec3(.75, .92, 1.), .25 + .5 * ramp(.55, .95, cr)); s.rough = .12; s.coat = 1.; s.through = vec3(.3, .7, .8); s.sheen = .8;
+    s.glow = vec3(1., .52, .16) * vOwn.y * (.22 + .9 * power(max(dot(s.n, v), 0.), 2.)) * (.7 + .6 * w);
   } else if (m == 15u) {
     float f = .8 + .2 * sin(uEye.w * 11. + seed * 40.) * sin(uEye.w * 7.3 + seed * 9.);
     s.glow = base * (.12 + 14. * vOwn.y * f); s.color = base * .3;
   } else if (m == 16u) {
     // Mountain and bank: rock where steep, snow where it can lie.
     float big = tri(n, vP, .013, 0), mid = tri(n, vP, .06, 1), fine = tri(n, vP, .33, 0);
-    vec3 rn = bump(bump(n, vP, .035, 1.0, 1), vP, .21, .8 * smoothstep(400., 40., dist), 1);
+    vec3 rn = bump(bump(n, vP, .035, 1.0, 1), vP, .21, .8 * ramp(400., 40., dist), 1);
     float lie = rn.y * .62 + n.y * .5 + (big - .5) * .55 + (fine - .5) * .22;
-    float sn = smoothstep(.66, .78, lie + vCol.r * .74 - .37);
+    float sn = ramp(.66, .78, lie + vCol.r * .74 - .37);
     vec3 rock = mix(vec3(.045, .055, .075), vec3(.15, .165, .19), mid * .7 + fine * .3);
     rock *= .75 + .5 * tri(n, vP * vec3(1., 5., 1.), .02, 0);
     s.color = mix(rock, vec3(.66, .76, .90), sn);
-    s.n = normalize(mix(rn, bump(n, vP, .12, .5, 0), sn)); s.rough = mix(.82, .7, sn); s.through = vec3(.35, .5, .68) * sn; s.sheen = .35 * sn;
+    s.n = unit(mix(rn, bump(n, vP, .12, .5, 0), sn)); s.rough = mix(.82, .7, sn); s.through = vec3(.35, .5, .68) * sn; s.sheen = .35 * sn;
     s.ao *= mix(.55 + .45 * mid, 1., sn);
     // Glacier walls: turquoise ice shows wherever the snow has slid off.
     if (vVar > 0u) {
       float gl0 = float(vVar) / 255. * (1. - sn);
       float strata = tri(n, vP * vec3(.4, 3., .4), .05, 0), veins = tri(n, vP, .045, 1);
-      vec3 ic = mix(uTurquoise * .30, uTurquoise * 1.25, strata) + vec3(.5, .8, .85) * smoothstep(.72, .98, veins) * .6;
+      vec3 ic = mix(uTurquoise * .30, uTurquoise * 1.25, strata) + vec3(.5, .8, .85) * ramp(.72, .98, veins) * .6;
       s.color = mix(s.color, ic, gl0); s.rough = mix(s.rough, .18, gl0); s.coat = .7 * gl0; s.through = mix(s.through, vec3(.35, .9, .95), gl0);
-      s.glow += uTurquoise * gl0 * (.10 + .55 * smoothstep(.72, .98, veins)) * luma(uAmbUp.rgb + uSunCol.rgb * .3);
+      s.glow += uTurquoise * gl0 * (.10 + .55 * ramp(.72, .98, veins)) * luma(uAmbUp.rgb + uSunCol.rgb * .3);
     }
   } else if (m == 27u) {
     // The face of the glacier: old blue ice in great vertical slabs, with snow on
     // every ledge and light sunk deep in the clefts.
     float slab = texture(uNoise, vec2(vP.x * .021, vP.y * .0034)).r, grain = texture(uNoise, vec2(vP.x * .083, vP.y * .011)).r, bed = texture(uNoise, vec2(vP.x * .0021 + .3, vP.y * .019)).r;
     vec3 bn = bump(n, vec3(vP.x, vP.y * .22, vP.z), .045, .75, 0);
-    float sn = smoothstep(.50, .74, bn.y + (grain - .5) * .35 + (bed - .5) * .5);
-    vec3 ic = mix(uTurquoise * .20, uTurquoise * .95, smoothstep(.3, .72, slab * .6 + bed * .45)); ic = mix(ic, vec3(.46, .68, .80), smoothstep(.52, .78, grain * .7 + slab * .4) * .75);
+    float sn = ramp(.50, .74, bn.y + (grain - .5) * .35 + (bed - .5) * .5);
+    vec3 ic = mix(uTurquoise * .20, uTurquoise * .95, ramp(.3, .72, slab * .6 + bed * .45)); ic = mix(ic, vec3(.46, .68, .80), ramp(.52, .78, grain * .7 + slab * .4) * .75);
     s.color = mix(ic, vec3(.68, .78, .90), sn) * mix(.45, 1., vCol.a); s.n = bn; s.rough = mix(.34, .75, sn); s.coat = .35 * (1. - sn); s.through = vec3(.3, .8, .9) * (1. - sn) * .8; s.sheen = .3 * sn;
-    s.glow = uTurquoise * (1. - sn) * (.05 + .20 * smoothstep(.75, .35, vCol.a)) * luma(uAmbUp.rgb + uSunCol.rgb * .3);
+    s.glow = uTurquoise * (1. - sn) * (.05 + .20 * ramp(.75, .35, vCol.a)) * luma(uAmbUp.rgb + uSunCol.rgb * .3);
   } else if (m == 26u) {
     // The frozen fall: curtains of old blue ice, white where they catch the wind.
     float fl = texture(uNoise, vec2(vP.x * .105, vP.y * .0052)).r, fi = texture(uNoise, vec2(vP.x * .41, vP.y * .017)).g, w = tri(n, vP, .06, 0);
-    float c = smoothstep(.34, .74, fl * .66 + fi * .42);
+    float c = ramp(.34, .74, fl * .66 + fi * .42);
     s.color = mix(uTurquoise * .55, vec3(.72, .90, .98), c * (.55 + .5 * w)) * vCol.a;
-    s.n = normalize(n + vec3(dFdx(fl), 0., 0.) * 0. + vec3((texture(uNoise, vec2(vP.x * .105 + .006, vP.y * .0052)).r - fl) * -9., 0., 0.));
+    s.n = unit(n + vec3(dFdx(fl), 0., 0.) * 0. + vec3((texture(uNoise, vec2(vP.x * .105 + .006, vP.y * .0052)).r - fl) * -9., 0., 0.));
     s.rough = mix(.16, .5, c); s.coat = .8 * (1. - c); s.through = vec3(.3, .75, .85); s.sheen = .4;
     s.glow = uTurquoise * (.10 + .22 * (1. - c)) * luma(uAmbUp.rgb + uSunCol.rgb * .3) * 1.6;
   } else if (m == 17u) {
     s.rough = .08; s.coat = 1.;
   } else if (m == 18u) {
-    vec2 q = vUV * 95.; float fade = smoothstep(.9, .2, max(fwidth(q.x), fwidth(q.y)));
+    vec2 q = vUV * 95.; float fade = ramp(.9, .2, max(fwidth(q.x), fwidth(q.y)));
     float w = mix(.5, .5 + .5 * sin(q.x * 3.14 + step(.5, fract(q.y * .125)) * 3.14 + q.y * 1.57), fade);
     s.color *= .72 + .3 * w + .35 * (tri(n, vP, 1.1, 0) - .4); s.n = bump(n, vP, 1.6, .28 * near, 0); s.rough = .92; s.sheen = .7; s.through = base * .25;
   } else if (m == 19u) {
@@ -265,19 +265,19 @@ void main() {
   } else if (m == 21u) {
     float f = .88 + .12 * sin(uEye.w * 5. + seed * 50.); s.glow = vec3(1., .56, .2) * (2.6 * f) * (.35 + .65 * vCol.r); s.color = vec3(.02);
   } else if (m == 24u) {
-    float sp = smoothstep(.45, .7, tri(n, vP, 1.3, 2)) ; s.color *= mix(.55, 1.15, sp); s.color *= .9 + .2 * tri(n, vP, .4, 0);
+    float sp = ramp(.45, .7, tri(n, vP, 1.3, 2)) ; s.color *= mix(.55, 1.15, sp); s.color *= .9 + .2 * tri(n, vP, .4, 0);
     s.rough = .34; s.coat = .25; s.sheen = .35; s.through = vec3(.25, .22, .2); s.n = bump(n, vP * vec3(1., .5, 1.), 3., .12 * near, 0);
   } else if (m == 25u) { s.rough = .3; s.coat = .4; s.through = vec3(.3); }
   // Snow settles on whatever faces the sky.
   if (dusted) {
-    float d = smoothstep(.55, .85, n.y + (tri(n, vP, 1.2, 0) - .5) * .8) * vOwn.z;
+    float d = ramp(.55, .85, n.y + (tri(n, vP, 1.2, 0) - .5) * .8) * vOwn.z;
     s.color = mix(s.color, vec3(.82, .89, .96), d); s.rough = mix(s.rough, .75, d); s.metal *= 1. - d; s.coat *= 1. - d; s.sheen = mix(s.sheen, .5, d);
   }
   float sh = shadow(vRel + n * .02, dot(n, uSun.xyz));
   vec3 col = light(s, v, sh);
 #ifdef SKIN
   // A soft fill from the camera side keeps faces and coats readable at dusk.
-  float fill = max(dot(s.n, normalize(v + vec3(0., .35, 0.))), 0.);
+  float fill = max(dot(s.n, unit(v + vec3(0., .35, 0.))), 0.);
   col += s.color * (uAmbUp.rgb * .9 + uSunCol.rgb * .22) * fill * fill * s.ao;
 #endif
   o = vec4(haze(col, vRel), 1.);

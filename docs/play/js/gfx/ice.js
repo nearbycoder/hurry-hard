@@ -18,7 +18,7 @@ uniform float uOpen;      // where the ice gives out
 
 vec4 filmAt(vec2 lane) {
   vec2 uv = vec2((lane.x / .3 + 48.) / 96., lane.y / 256.);
-  float in1 = step(abs(lane.x), 14.2) * smoothstep(uSpan.x, uSpan.x + 3., lane.y) * smoothstep(uSpan.y, uSpan.y - 12., lane.y);
+  float in1 = step(abs(lane.x), 14.2) * ramp(uSpan.x, uSpan.x + 3., lane.y) * ramp(uSpan.y, uSpan.y - 12., lane.y);
   return texture(uFilm, uv) * in1;
 }
 // How much light a crack or bubble throws back, looked up along the bent ray.
@@ -34,7 +34,7 @@ vec3 inside(vec2 w, vec2 slip, float clear, float wide) {
     vec4 t2 = textureGrad(uInside, p / 47. + .37, dx * .34, dy * .34);
     float sheet = t.r * .55 + t2.r * .9 * (1. - z * .5);
     float hair = t.g * exp(-depth * 5.) * .5;
-    float pearl = t.b * smoothstep(.0, .12, depth) * exp(-depth * 1.1) * wide;
+    float pearl = t.b * ramp(.0, .12, depth) * exp(-depth * 1.1) * wide;
     vec3 c = mix(vec3(.62, .95, 1.), uShallow * 1.5, clamp(depth * 1.1, 0., 1.));
     sum += dim * (c * (sheet * .62 + pearl * .8) + vec3(.7, .95, 1.) * hair);
     dim *= .74 * clear;
@@ -44,11 +44,11 @@ vec3 inside(vec2 w, vec2 slip, float clear, float wide) {
 void main() {
   vec3 toEye = uEye.xyz - vRel;
   float dist = length(toEye);
-  vec3 v = toEye / dist;
-  vec3 up = normalize(vec3(0., 1., uIce.y));
+  vec3 v = toEye / max(dist, 1e-4);
+  vec3 up = unit(vec3(0., 1., uIce.y));
   vec2 w = vec2(vRel.x + uOrigin.x, -vRel.z + uOrigin.y);
   float near = exp(-dist * .018);
-  float play = smoothstep(1.5, -1.5, abs(vLane.x) - vLane.z);
+  float play = ramp(1.5, -1.5, abs(vLane.x) - vLane.z);
 
   vec4 film = filmAt(vLane.xy);
   // Edges of the kinds of ice wander, so a patch never shows its grid.
@@ -61,18 +61,18 @@ void main() {
 
   float wet = film.r, shine = max(film.g, wet);
   // Rime: thin, patchy, thicker towards the snowbanks, scrubbed away by brooms.
-  float drift = smoothstep(.36, .72, n3.r * .6 + n1.r * .4);
-  float rime = mix(.02, .40, drift) + .30 * smoothstep(.0, -3.5, vLane.z - abs(vLane.x)) * play;
+  float drift = ramp(.36, .72, n3.r * .6 + n1.r * .4);
+  float rime = mix(.02, .40, drift) + .30 * ramp(.0, -3.5, vLane.z - abs(vLane.x)) * play;
   rime *= .55 + .8 * n2.r;
   rime = mix(rime, .05, black * .95);
   rime = mix(rime, .95, frosty * .85);
   rime = mix(rime, .55, slush);
   rime *= 1. - .3 * sing;
-  float swept = smoothstep(.04, .5, shine);
+  float swept = ramp(.04, .5, shine);
   rime *= 1. - .93 * swept * (1. - .5 * slush);
   // Fine scratches left by a hundred years of stones, running with the lane.
   float scratch = texture(uNoise, vec2(vLane.x * .9, vLane.y * .021)).g * texture(uNoise, vec2(vLane.x * 3.1 + .3, vLane.y * .05)).r;
-  scratch = smoothstep(.36, .62, scratch) * play * near;
+  scratch = ramp(.36, .62, scratch) * play * near;
 
   // Pebble and ripple normals. Water levels them out.
   vec2 e = vec2(.012, 0.);
@@ -82,22 +82,22 @@ void main() {
   vec2 bump = vec2(hX - hC, hZ - hC) * (1.2 * rough01 + .10) * near * (1. + slush * 3.5) + vec2(gX - g0, gZ - g0) * (.35 + slush * 2.5) * exp(-dist * .006);
   bump *= 1. - .75 * wet;
   if (slush > .5) bump += (texture(uNoise, w / .6 + uEye.w * .01).rg - .5) * .3 * near;
-  vec3 n = normalize(up + vec3(-bump.x, 0., bump.y));
+  vec3 n = unit(up + vec3(-bump.x, 0., bump.y));
   float rough = mix(.05, .52, rough01) * (1. - .5 * wet);
 
   float nv = max(dot(up, v), .02);
-  float fres = .028 + .972 * pow(1. - max(dot(n, v), 0.), 5.);
+  float fres = .028 + .972 * power(1. - max(dot(n, v), 0.), 5.);
 
   // Bend into the ice and look for light at real depth.
   vec3 bent = refract(-v, n, 1. / 1.31);
   vec2 slip = vec2(bent.x, -bent.z) / max(-bent.y, .22);
   float clear = 1. - .55 * rough01;
-  float wide = .35 + .65 * smoothstep(.4, .7, n3.b + n3.r * .5);
+  float wide = .35 + .65 * ramp(.4, .7, n3.b + n3.r * .5);
   vec3 lit = inside(w, slip, clear, wide) * mix(1., .5, black);
   float sh = shadow(vRel, .5);
   vec3 lamp = uAmbUp.rgb * 1.25 + uSunCol.rgb * (.25 + .5 * max(uSun.y, 0.)) * mix(.45, 1., sh);
   float body = texture(uInside, (w + slip * .9) / 39.).a;
-  vec3 deep = mix(uDeep, uShallow, smoothstep(.35, .9, body) * uMood.y);
+  vec3 deep = mix(uDeep, uShallow, ramp(.35, .9, body) * uMood.y);
   deep = mix(deep, uDeep * .35, black);
   vec3 under = deep * lamp + lit * lamp * mix(.30, .62, uMood.y);
   // Water lets more light down: the swept ribbon glows turquoise from within.
@@ -126,16 +126,16 @@ void main() {
   s.n = n; s.rough = .62; s.metal = 0.; s.ao = 1.; s.through = vec3(.35, .5, .6); s.sheen = .25; s.coat = 0.; s.glow = vec3(0.);
   vec3 frost = light(s, v, sh);
   float cover = clamp(rime * 1.05 - .04, 0., .92);
-  cover *= mix(.72, 1., smoothstep(.2, .6, n2.r));
+  cover *= mix(.72, 1., ramp(.2, .6, n2.r));
   cover = max(cover, scratch * .13);
   col = mix(col, frost, cover * mix(.55, .8, 1. - nv));
 
   // Sun glitter on water and crystals.
-  vec3 h = normalize(uSun.xyz + v);
+  vec3 h = unit(uSun.xyz + v);
   float a = max(rough * rough, .0025);
   col += uSunCol.rgb * sh * ggx(max(dot(n, h), 0.), a) * .22 * smithV(max(dot(n, v), .05), max(uSun.y, .05), a) * max(uSun.y, .05);
   vec2 sq = w * 46.; vec2 sf = fract(sq) - .5; float sr = hash1(floor(sq) + floor(v.xz * 24.));
-  float spark = step(.9955, sr) * smoothstep(.32, .05, length(sf - (hash2(floor(sq)) - .5) * .5)) * exp(-dist * .14);
+  float spark = step(.9955, sr) * ramp(.32, .05, length(sf - (hash2(floor(sq)) - .5) * .5)) * exp(-dist * .14);
   col += spark * rime * (uSunCol.rgb * sh * 2.5 + uAmbUp.rgb * 2.);
 
   // The wet edge: a bright meniscus round everything that has been swept.
@@ -144,13 +144,13 @@ void main() {
   float gy = filmAt(vLane.xy + vec2(0., px.y)).r - filmAt(vLane.xy - vec2(0., px.y)).r;
   float edge = clamp(length(vec2(gx, gy * .35)) * 1.5, 0., 1.);
   float line = shine + (n2.r - .5) * .16;
-  line = smoothstep(.12, .22, line) * smoothstep(.40, .27, line) * exp(-dist * .012);
+  line = ramp(.12, .22, line) * ramp(.40, .27, line) * exp(-dist * .012);
   col += vec3(.10, .92, .84) * (line * .42 + edge * edge * .16) * (.55 + .9 * n2.r) * (.35 + luma(lamp));
 
   if (sing > .5) {
     // Singing ice carries slow rings, like a struck glass.
     float ring = sin(length(vLane.xy * vec2(1., .35) - vec2(0., floor(vLane.y / 40.) * 14.)) * 3. - uEye.w * 5.);
-    col += vec3(.35, .65, 1.) * smoothstep(.75, 1., ring) * .22 * play;
+    col += vec3(.35, .65, 1.) * ramp(.75, 1., ring) * .22 * play;
   }
   col = mix(col, vec3(.16, .24, .29) * lamp + mir * .25, slush * .45 * (1. - wet * .6));
 
@@ -159,12 +159,12 @@ void main() {
     vec4 k = uCracks[i]; if (k.z <= 0.) continue;
     vec2 q = w - k.xy; if (abs(q.y) > 9. || abs(q.x) > k.z + 1.) continue;
     float jag = (texture(uNoise, vec2(w.x * .11, k.y * .37)).r - .5) * 2.6 + (texture(uNoise, vec2(w.x * .63, k.y * .11)).g - .5) * .7;
-    float d = q.y - q.x * k.w - jag * smoothstep(k.z, k.z * .6, abs(q.x));
-    float half_ = .42 * smoothstep(k.z, k.z * .55, abs(q.x)) * (.7 + .6 * n1.r);
-    float in_ = smoothstep(half_, half_ - .06, abs(d));
-    vec3 wall = mix(uDeep * .4, uShallow * 2.6 + .05, smoothstep(-half_ * .2, half_, d)) * lamp * (1.2 + .8 * n2.g);
+    float d = q.y - q.x * k.w - jag * ramp(k.z, k.z * .6, abs(q.x));
+    float half_ = .42 * ramp(k.z, k.z * .55, abs(q.x)) * (.7 + .6 * n1.r);
+    float in_ = ramp(half_, half_ - .06, abs(d));
+    vec3 wall = mix(uDeep * .4, uShallow * 2.6 + .05, ramp(-half_ * .2, half_, d)) * lamp * (1.2 + .8 * n2.g);
     col = mix(col, wall, in_);
-    float lip = smoothstep(half_ + .16, half_, abs(d)) * (1. - in_) * step(.02, half_);
+    float lip = ramp(half_ + .16, half_, abs(d)) * (1. - in_) * step(.02, half_);
     col = mix(col, frost * 1.15, lip * .85);
   }
   // The house, painted under the surface in the village's own colours.
@@ -172,30 +172,30 @@ void main() {
     float r = length(w - uHouse.xy) / uHouse.z + (n2.r - .5) * .015;
     if (r < 1.02) {
       vec3 paint = r < .16 ? vec3(.86, .88, .9) : r < .40 ? vec3(.62, .035, .05) : r < .70 ? vec3(.80, .84, .88) : vec3(.03, .15, .42);
-      float a = smoothstep(1., .985, r) * (.62 + .25 * n1.r) * uHouse.w;
-      a *= 1. - .35 * smoothstep(.02, .0, min(min(abs(r - .16), abs(r - .40)), abs(r - .70)));
+      float a = ramp(1., .985, r) * (.62 + .25 * n1.r) * uHouse.w;
+      a *= 1. - .35 * ramp(.02, .0, min(min(abs(r - .16), abs(r - .40)), abs(r - .70)));
       col = mix(col, paint * lamp * 1.25 + mir * fres * .6, a);
     }
   }
   // Open water: this year the ice only holds so far.
-  float open = smoothstep(-.4, .4, vLane.y - uOpen + (n1.r - .5) * 5. + (n2.r - .5) * 1.4);
+  float open = ramp(-.4, .4, vLane.y - uOpen + (n1.r - .5) * 5. + (n2.r - .5) * 1.4);
   if (open > .01) {
     vec2 wv = vec2(texture(uNoise, w / 5.3 + uEye.w * vec2(.012, .02)).r - texture(uNoise, w / 5.3 + .03 + uEye.w * vec2(.012, .02)).r, texture(uNoise, w / 3.1 - uEye.w * vec2(.017, .01)).r - .5);
     vec3 m2 = textureLod(uMirror, clamp(suv + wv * vec2(.10, .05), .002, .998), 1.5).rgb;
-    float f2 = .04 + .96 * pow(1. - nv, 4.);
+    float f2 = .04 + .96 * power(1. - nv, 4.);
     vec3 sea = mix(uDeep * .55 * lamp, m2, clamp(f2 + .12, 0., 1.));
-    float floe = smoothstep(.60, .66, texture(uNoise, w / 23. + .3).r + .25 * exp(-(vLane.y - uOpen) * .06));
+    float floe = ramp(.60, .66, texture(uNoise, w / 23. + .3).r + .25 * exp(-(vLane.y - uOpen) * .06));
     sea = mix(sea, frost, floe);
     col = mix(col, sea, open);
-    col += vec3(.5, .8, .85) * lamp * smoothstep(.5, .0, abs(open - .5)) * .35;
+    col += vec3(.5, .8, .85) * lamp * ramp(.5, .0, abs(open - .5)) * .35;
   }
 
   // Contact shade under the stone, and spindrift snaking over the surface.
   float c = length((vRel.xz - uStone.xz)) / max(uStone.w, .01);
-  col *= mix(1., smoothstep(.6, 1.7, c), .7 * exp(-max(uStone.y - uIce.x, 0.) * 2.));
+  col *= mix(1., ramp(.6, 1.7, c), .7 * exp(-max(uStone.y - uIce.x, 0.) * 2.));
   vec2 sn = vec2(vLane.x * .05 + uEye.w * .22, vLane.y * .017 + uEye.w * .30);
   float snake = texture(uNoise, sn + texture(uNoise, sn * .6 + .2).rg * .14).g;
-  snake = smoothstep(.62, .98, snake) * uMood.z * (1. - swept * .5);
+  snake = ramp(.62, .98, snake) * uMood.z * (1. - swept * .5);
   col = mix(col, uAmbUp.rgb * 1.15 + uSunCol.rgb * .2 * sh, snake * .5);
   o = vec4(haze(col, vRel), 1.);
 }
