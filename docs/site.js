@@ -258,7 +258,7 @@ let taps = 0; $('#name').onclick = () => { clearTimeout(hurry.t); hurry.t = setT
 
 // Bailiff will eat anything.
 let bites = 0; $('#bailiff').onclick = e => {
-  const p = $('#crumbs'), all = p.textContent, menu = ['This page uses no cookies, no tracking and no', 'This page uses no cookies, no tracking', 'This page uses no cookies', 'This page uses', 'This', '', 'He’s eaten the notice. There were no cookies, no tracking and no sign-in.']
+  const p = $('#crumbs'), all = p.textContent, menu = ['No accounts, cookies or player tracking. This website counts page views and play', 'No accounts, cookies or player tracking. This website counts page views', 'No accounts, cookies or player tracking.', 'No accounts, cookies', 'No', '', 'He’s eaten the notice. It said: no accounts, cookies or player tracking, only a count of page views and play clicks.']
   e.currentTarget.classList.add('on'); setTimeout(() => $('#bailiff').classList.remove('on'), 500); p.textContent = menu[Math.min(bites, menu.length - 1)]; bites = bites < menu.length - 1 ? bites + 1 : bites
 }
 const pad = document.body.appendChild(Object.assign(document.createElement('p'), { className: 'note', role: 'status' }))
