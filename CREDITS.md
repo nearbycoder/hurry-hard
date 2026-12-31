@@ -25,5 +25,5 @@ measuring it.
 - **Fonts**: Londrina Solid by the Londrina Solid Authors, and Atkinson Hyperlegible Next
   by its project authors, both under the SIL Open Font License 1.1. The licences
   are in [docs/play/fonts](docs/play/fonts).
-- **Language**: the rules are written in [Blood](https://blood-lang.org) 0.0.24.
+- **Language**: the rules are written in [Blood](https://blood-lang.org) 0.0.28.
 - **Tests** use Playwright (Apache 2.0) and axe-core (MPL 2.0). Neither ships with the game.

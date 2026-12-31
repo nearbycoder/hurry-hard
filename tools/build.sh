@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Build the simulation to docs/play/game.wasm. `tools/build.sh check` also runs
-# the Blood tests, checker and linter. Pinned to Blood 0.0.24.
+# the Blood tests, checker and linter. Pinned to Blood 0.0.28.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-BLOOD="${BLOOD:-$HOME/.blood/toolchains/v0.0.24/blood}"
+BLOOD="${BLOOD:-$HOME/.blood/toolchains/v0.0.28/blood}"
 [[ -x "$BLOOD" ]] || BLOOD=$(command -v blood)
-"$BLOOD" --version | grep -qF "blood 0.0.24 " || { echo "Blood 0.0.24 is required" >&2; exit 1; }
+"$BLOOD" --version | grep -qF "blood 0.0.28 " || { echo "Blood 0.0.28 is required" >&2; exit 1; }
 
 # The compiler store has to live outside the checkout, and it must not be
 # shared with another project. Set HURRY_CACHE to keep it between builds.

@@ -41,7 +41,7 @@ There is no bundler, and the built game is checked in, so it runs as it is:
 node tools/serve.mjs 8080     # then open http://localhost:8080/hurry-hard/
 ```
 
-To rebuild the rules you need Blood 0.0.24, plus LLVM and LLD with WebAssembly
+To rebuild the rules you need Blood 0.0.28, plus LLVM and LLD with WebAssembly
 support (on a Mac, `brew install llvm lld`):
 
 ```sh
